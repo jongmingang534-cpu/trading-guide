@@ -828,15 +828,15 @@ var KEY = 'tn_sim_v1';
 var CL_KEY = 'tn_check_v1';
 
 var SYMBOLS = [
-  {id:'hanbit', name:'한빛바이오', tag:'KOSPI · 1봉=1일', dec:0, base:8400, baseVol:520000, seed:1207, min:1200,
+  {id:'hanbit', name:'한빛바이오', tag:'KOSPI · 1봉=1일', unit:'주', dec:0, base:8400, baseVol:520000, seed:1207, min:1200,
    plan:[[40,-0.0003,0.0065,1],[35,0.0042,0.010,2.1],[25,0.0135,0.018,3.2],[30,-0.0045,0.012,1.3],[45,0.0102,0.015,2.4],[45,-0.0032,0.011,1.1],[20,0.0022,0.009,1.2]]},
-  {id:'daesung', name:'대성에너지솔루션', tag:'KOSDAQ · 1봉=1일', dec:0, base:14200, baseVol:310000, seed:777, min:2000,
+  {id:'daesung', name:'대성에너지솔루션', tag:'KOSDAQ · 1봉=1일', unit:'주', dec:0, base:14200, baseVol:310000, seed:777, min:2000,
    plan:[[45,0.0008,0.0070,1],[30,-0.0035,0.009,0.9],[30,0.0082,0.013,2.6],[35,0.0115,0.016,2.9],[40,-0.0050,0.013,1.4],[40,0.0062,0.014,1.9],[20,0.0010,0.010,1.1]]},
-  {id:'kosmo', name:'코스모로보틱스', tag:'KOSDAQ · 1봉=1일', dec:0, base:31500, baseVol:180000, seed:4242, min:3000,
+  {id:'kosmo', name:'코스모로보틱스', tag:'KOSDAQ · 1봉=1일', unit:'주', dec:0, base:31500, baseVol:180000, seed:4242, min:3000,
    plan:[[35,0.0010,0.012,1],[30,0.0145,0.022,3.4],[25,-0.0072,0.018,1.6],[40,0.0120,0.020,2.8],[40,-0.0062,0.016,1.3],[50,0.0030,0.014,1.2],[20,-0.0020,0.011,1]]},
-  {id:'btc', name:'비트코인', tag:'BTC/KRW · 1봉=1일', dec:4, base:131800000, baseVol:920, seed:9091, min:10000000,
+  {id:'btc', name:'비트코인', tag:'BTC/KRW · 1봉=1일', unit:'BTC', dec:4, base:131800000, baseVol:920, seed:9091, min:10000000,
    plan:[[50,0.0002,0.0080,1],[40,0.0062,0.011,1.8],[30,-0.0040,0.012,1.2],[50,0.0072,0.010,2.0],[40,-0.0032,0.013,1.3],[30,0.0042,0.011,1.6]]},
-  {id:'eth', name:'이더리움', tag:'ETH/KRW · 1봉=1일', dec:4, base:4620000, baseVol:5400, seed:5150, min:500000,
+  {id:'eth', name:'이더리움', tag:'ETH/KRW · 1봉=1일', unit:'ETH', dec:4, base:4620000, baseVol:5400, seed:5150, min:500000,
    plan:[[40,-0.0005,0.010,1],[35,0.0052,0.014,2.0],[30,0.0125,0.018,2.8],[35,-0.0055,0.015,1.4],[50,0.0082,0.014,2.2],[50,-0.0022,0.012,1.2]]}
 ];
 
@@ -875,6 +875,9 @@ function qtyText(sym, q){
   var s = q.toFixed(sym.dec);
   if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
   return s;
+}
+function qtyLabel(sym, q){
+  return qtyText(sym, q) + (sym.dec === 0 ? '주' : ' ' + sym.unit);
 }
 function floorQty(sym, q){
   var f = sym.dec === 0 ? 1 : Math.pow(10, sym.dec);
@@ -1045,13 +1048,13 @@ function renderHead(){
   el('symTag').textContent = s.tag;
   el('barInfo').textContent = '봉 ' + (S.cursor[curId] + 1) + ' / ' + bars.length;
   el('posName').textContent = s.name;
-  el('unitLabel').textContent = s.dec === 0 ? '(주)' : '(코인)';
+  el('unitLabel').textContent = '(' + s.unit + ')';
   el('stopPrice').placeholder = '예: ' + nfmt(Math.round(b.c * 0.96));
   el('targetPrice').placeholder = '예: ' + nfmt(Math.round(b.c * 1.06));
   el('stopPrice').step = s.dec === 0 ? '1' : '0.0001';
   el('targetPrice').step = s.dec === 0 ? '1' : '0.0001';
   el('orderQty').step = s.dec === 0 ? '1' : '0.0001';
-  el('orderQty').placeholder = s.dec === 0 ? '직접 입력 (주)' : '직접 입력 (코인)';
+  el('orderQty').placeholder = '직접 입력 (' + s.unit + ')';
   var endNow = S.cursor[curId] >= bars.length - 1;
   el('stepBtn').disabled = endNow;
   el('stepBtn').style.opacity = endNow ? '.45' : '1';
@@ -1098,7 +1101,7 @@ function renderAccount(){
 
 function renderPosition(){
   var s = symById(curId), p = posOf(curId), price = priceOf(curId);
-  el('posQty').textContent = qtyText(s, p.qty) + (s.dec === 0 ? '주' : '');
+  el('posQty').textContent = qtyLabel(s, p.qty);
   el('posAvg').textContent = p.qty > 0 ? nfmt(p.avg) + '원' : '—';
   el('posValue').textContent = won(p.qty * price);
   var pnl = p.qty * (price - p.avg);
@@ -1138,7 +1141,7 @@ function renderLog(){
     html += '<div class="lrow">'
          +  '<div class="side ' + (isBuy ? 'b' : 's') + '">' + (isBuy ? '매수' : '매도') + '</div>'
          +  '<div><div class="nm">' + s.name + '</div>'
-         +  '<div class="dt">' + qtyText(s, t.qty) + (s.dec === 0 ? '주' : '') + ' · ' + nfmt(t.price) + '원 · '
+         +  '<div class="dt">' + qtyLabel(s, t.qty) + ' · ' + nfmt(t.price) + '원 · '
          +  (t.bar + 1) + '봉' + (t.why === 'stop' ? ' · 손절 청산' : t.why === 'target' ? ' · 목표 청산' : '') + '</div></div>'
          +  pl
          +  '</div>';
@@ -1330,7 +1333,7 @@ function buyAtMarket(rawQty, note){
   pushTrade({ side:'buy', sym:curId, qty:qty, price:price, bar:S.cursor[curId], why:note || 'market' });
   saveState();
   renderAll();
-  toast(s.name + ' ' + qtyText(s, qty) + (s.dec === 0 ? '주' : '') + ' 매수 @ ' + nfmt(price) + '원');
+  toast(s.name + ' ' + qtyLabel(s, qty) + ' 매수 @ ' + nfmt(price) + '원');
   return true;
 }
 
@@ -1352,7 +1355,7 @@ function sellAtMarket(rawQty, why, fillPrice){
   saveState();
   renderAll();
   var label = why === 'stop' ? '손절 청산' : why === 'target' ? '목표 청산' : '매도';
-  toast(s.name + ' ' + qtyText(s, qty) + (s.dec === 0 ? '주' : '') + ' ' + label + ' @ ' + nfmt(price) + '원 (' + (pnl > 0 ? '+' : '') + signed(pnl) + ')');
+  toast(s.name + ' ' + qtyLabel(s, qty) + ' ' + label + ' @ ' + nfmt(price) + '원 (' + (pnl > 0 ? '+' : '') + signed(pnl) + ')');
   return true;
 }
 
