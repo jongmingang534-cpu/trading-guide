@@ -1,0 +1,1808 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#080c12" />
+<title>투자 노트 — 모의투자 · 차트 읽기 · 계산기</title>
+<meta name="description" content="초보자를 위한 투자 노트: 가상 시드 1,000만 원 모의투자, 급등주 캔들·거래량·이평선 읽기, 단타와 장타 비교 체크리스트, 해외거래소 정상 소액 입출금 절차와 비중·청산가 계산기." />
+<style>
+  :root{
+    --bg:#080c12; --bg2:#0b1119; --panel:#101823; --panel2:#16202c; --panel3:#0c141d;
+    --line:#1f2c3a; --line2:#2b3b4d;
+    --text:#e9f0f8; --muted:#93a6ba; --dim:#6b7f93;
+    --acc:#2ee6a8; --acc2:#0ea5a0; --gold:#ffd166;
+    --up:#ff5470; --down:#4d8dff; --warn:#ffb020; --bad:#ff6b6b;
+    --r:16px;
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;background:
+      radial-gradient(900px 420px at 88% -8%, rgba(46,230,168,.07), transparent 62%),
+      radial-gradient(700px 380px at -6% 2%, rgba(77,141,255,.06), transparent 60%),
+      var(--bg);
+    background-attachment:fixed;
+    color:var(--text);font-size:15px;line-height:1.62;
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic","맑은 고딕","Noto Sans KR",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;word-break:keep-all;
+    padding-bottom:calc(76px + env(safe-area-inset-bottom));
+  }
+  h1,h2,h3,h4{margin:0;letter-spacing:-.02em}
+  p{margin:0 0 8px}
+  ul{margin:6px 0 8px;padding-left:18px}
+  li{margin:3px 0}
+  b,strong{font-weight:800}
+  :focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:8px}
+
+  /* ── 상단 바 ── */
+  .appbar{position:fixed;top:0;left:0;right:0;height:56px;z-index:50;display:flex;align-items:center;gap:10px;
+    padding:0 12px;background:rgba(8,12,18,.88);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:9px;min-width:0}
+  .brand .mark{width:28px;height:28px;border-radius:9px;flex:0 0 auto;display:grid;place-items:center;
+    background:linear-gradient(135deg,var(--acc),#0b8f83);color:#04140f;font-weight:900;font-size:13px;
+    box-shadow:0 4px 14px -6px rgba(46,230,168,.8)}
+  .brand .txt b{display:block;font-size:14px;line-height:1.15}
+  .brand .txt small{display:block;font-size:10px;color:var(--dim);font-weight:600;letter-spacing:.04em;white-space:nowrap}
+  .reset{margin-left:auto;flex:0 0 auto;appearance:none;border:1px solid var(--line2);background:var(--panel2);
+    color:var(--muted);font:inherit;font-size:11.5px;font-weight:700;padding:6px 10px;border-radius:9px;cursor:pointer}
+  .reset.arm{border-color:var(--bad);color:#ffd9d9;background:rgba(255,107,107,.12)}
+  .reset:active{transform:translateY(1px)}
+
+  main{max-width:1000px;margin:0 auto;padding:calc(56px + 12px) 12px 22px}
+  .pane{display:none}
+  .pane.on{display:block;animation:fade .18s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  /* ── 카드 · 공통 ── */
+  .card{background:linear-gradient(180deg,#111a26,#0d151f);border:1px solid var(--line);border-radius:var(--r);
+    padding:14px;margin-bottom:12px}
+  .card.tight{padding:12px}
+  .card h2{font-size:15px;display:flex;align-items:center;gap:8px;margin-bottom:10px}
+  .card h2 .ic{width:22px;height:22px;flex:0 0 auto;display:grid;place-items:center;border-radius:7px;
+    background:#12251f;color:var(--acc);font-size:12px;font-weight:800}
+  .card h2 .sub{margin-left:auto;font-size:11px;font-weight:600;color:var(--dim);letter-spacing:0}
+  .muted{color:var(--muted)}
+  .dim{color:var(--dim)}
+  .tiny{font-size:11.5px}
+  .small{font-size:12.5px}
+  .num{font-variant-numeric:tabular-nums}
+  .up{color:var(--up)} .down{color:var(--down)} .acc{color:var(--acc)} .gold{color:var(--gold)}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .row{display:flex;gap:8px;align-items:center}
+  .row.wrap{flex-wrap:wrap}
+  .sp{flex:1}
+
+  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .kpi{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:9px 11px}
+  .kpi .k{font-size:10.5px;color:var(--muted);font-weight:700;letter-spacing:.01em}
+  .kpi .v{font-size:16px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.35}
+  .kpi.wide{grid-column:1 / -1}
+  .kpi.wide .v{font-size:24px}
+
+  /* ── 종목 칩 ── */
+  .chips{display:flex;gap:7px;overflow-x:auto;padding:2px 0 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;appearance:none;text-align:left;background:var(--panel2);border:1px solid var(--line);
+    border-radius:12px;padding:7px 10px;color:var(--text);font:inherit;line-height:1.3;cursor:pointer;min-width:104px}
+  .chip b{display:block;font-size:12px;font-weight:800;white-space:nowrap}
+  .chip span{display:block;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .chip.on{border-color:var(--acc);background:#0e2620;box-shadow:0 0 0 1px var(--acc) inset}
+  .chip.on b{color:#d8fff2}
+
+  /* ── 차트 ── */
+  .chartbox{position:relative;background:#0a121a;border:1px solid var(--line);border-radius:12px;padding:6px 4px 2px;overflow:hidden}
+  #chart{display:block;width:100%}
+  .chartfoot{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+  .play{appearance:none;border:0;background:linear-gradient(135deg,var(--acc),#0b9c8d);color:#04150f;font:inherit;
+    font-size:13px;font-weight:900;padding:9px 14px;border-radius:11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .play:active{transform:translateY(1px)}
+  .play.paused{background:linear-gradient(135deg,#2b3b4d,#22303f);color:#dbe8f5}
+  .iconbtn{appearance:none;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font:inherit;
+    font-size:12.5px;font-weight:700;padding:8px 11px;border-radius:10px;cursor:pointer}
+  .iconbtn:active{transform:translateY(1px)}
+  .iconbtn.on{border-color:var(--acc);color:var(--acc)}
+  .seg{display:inline-flex;background:#0b131b;border:1px solid var(--line);border-radius:10px;padding:2px;gap:2px}
+  .seg button{appearance:none;border:0;background:none;color:var(--muted);font:inherit;font-size:11.5px;font-weight:800;
+    padding:5px 9px;border-radius:8px;cursor:pointer}
+  .seg button.on{background:#1c3b34;color:#b8ffe8}
+
+  /* ── 폼 ── */
+  .field{display:flex;flex-direction:column;gap:4px;min-width:0}
+  .field label{font-size:10.5px;color:var(--muted);font-weight:700}
+  input[type="number"],input[type="text"]{width:100%;background:#0b131b;border:1px solid var(--line2);color:var(--text);
+    border-radius:10px;padding:9px 10px;font:inherit;font-size:14px;font-variant-numeric:tabular-nums;-moz-appearance:textfield}
+  input[type="number"]::-webkit-outer-spin-button,input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  input:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(46,230,168,.12)}
+  input::placeholder{color:#4f6377}
+
+  .btn{appearance:none;border:0;font:inherit;font-weight:800;border-radius:11px;padding:11px 12px;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:14px}
+  .btn:active{transform:translateY(1px)}
+  .btn.buy{background:linear-gradient(180deg,#ff5c78,#e03a56);color:#fff;box-shadow:0 8px 20px -12px rgba(255,84,112,.9)}
+  .btn.sell{background:linear-gradient(180deg,#5b96ff,#2f6fe0);color:#fff;box-shadow:0 8px 20px -12px rgba(77,141,255,.9)}
+  .btn.ghost{background:var(--panel2);border:1px solid var(--line2);color:var(--text);font-weight:700}
+  .btn.acc{background:linear-gradient(135deg,var(--acc),#0b9c8d);color:#04150f}
+  .btn.sm{padding:8px 10px;font-size:12px;border-radius:10px}
+  .btn.block{display:flex;width:100%}
+  .pcts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;flex:1}
+  .pcts button{appearance:none;font:inherit;font-size:11.5px;font-weight:800;border-radius:9px;padding:8px 0;cursor:pointer;
+    background:#0b131b;border:1px solid var(--line2);color:var(--muted)}
+  .pcts.buy button{border-color:rgba(255,84,112,.4);color:#ff9fb0}
+  .pcts.sell button{border-color:rgba(77,141,255,.4);color:#a7c6ff}
+  .pcts button:active{background:#16202c}
+  .switch{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);font-weight:700;cursor:pointer;user-select:none}
+  .switch input{appearance:none;-webkit-appearance:none;width:19px;height:19px;flex:0 0 auto;margin:0;border-radius:6px;
+    border:1.5px solid var(--line2);background:#0b131b;position:relative;cursor:pointer}
+  .switch input:checked{background:var(--acc);border-color:var(--acc)}
+  .switch input:checked::after{content:"";position:absolute;left:5px;top:1.5px;width:5px;height:10px;
+    border:solid #04150f;border-width:0 2px 2px 0;transform:rotate(42deg)}
+
+  /* ── 포지션 · 기록 ── */
+  .posgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+  .posgrid .b{background:var(--panel3);border:1px solid var(--line);border-radius:11px;padding:8px 10px}
+  .posgrid .k{font-size:10.5px;color:var(--muted);font-weight:700}
+  .posgrid .v{font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}
+  .log{display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto;padding-right:2px}
+  .lrow{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;background:var(--panel3);
+    border:1px solid var(--line);border-radius:10px;padding:7px 9px;font-size:12px}
+  .lrow .side{font-weight:900;font-size:11px;padding:2px 7px;border-radius:6px;letter-spacing:0}
+  .lrow .side.b{background:rgba(255,84,112,.14);color:#ff8ea2}
+  .lrow .side.s{background:rgba(77,141,255,.14);color:#9fc2ff}
+  .lrow .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lrow .dt{font-size:10.5px;color:var(--dim);white-space:nowrap}
+  .lrow .pl{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .empty{text-align:center;color:var(--dim);font-size:12.5px;padding:14px 6px}
+
+  /* ── 학습 탭 ── */
+  .lesson{border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
+  .lesson:first-of-type{border-top:0;padding-top:0;margin-top:0}
+  .lesson h3{font-size:13.5px;display:flex;gap:8px;align-items:baseline;margin-bottom:6px}
+  .lesson h3 .no{color:var(--acc);font-size:11px;font-weight:900;letter-spacing:.06em}
+  .lesson p,.lesson li{font-size:13px;color:#c3d2e0}
+  .dia{background:#0a121a;border:1px solid var(--line);border-radius:12px;padding:8px 6px 4px;margin:9px 0}
+  .dia svg{display:block;width:100%;height:auto}
+  .dia .cap{font-size:10.5px;color:var(--dim);text-align:center;padding:2px 0 4px}
+  .tagline{display:inline-block;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:6px;
+    background:rgba(46,230,168,.12);color:#8ff0d2;margin-bottom:6px}
+  .note{border-left:3px solid var(--warn);background:rgba(255,176,32,.07);color:#f2dcb0;border-radius:0 10px 10px 0;
+    padding:10px 12px;font-size:12.5px;margin:10px 0}
+  .note.ok{border-color:var(--acc);background:rgba(46,230,168,.07);color:#c9f7e7}
+  .note.danger{border-color:var(--bad);background:rgba(255,107,107,.08);color:#ffd4d4}
+  .note b{color:#fff}
+
+  /* ── 비교 카드 · 체크리스트 ── */
+  .cmp{display:grid;gap:8px}
+  .cmpcol{background:var(--panel3);border:1px solid var(--line);border-radius:12px;padding:10px 11px}
+  .cmpcol h4{font-size:12.5px;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+  .cmpcol h4 .dot{width:7px;height:7px;border-radius:50%;background:var(--acc)}
+  .cmpcol.long h4 .dot{background:var(--gold)}
+  .cmprow{display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:4px 0;border-bottom:1px dashed rgba(43,59,77,.7)}
+  .cmprow:last-child{border-bottom:0}
+  .cmprow span:first-child{color:var(--muted);flex:0 0 auto}
+  .cmprow span:last-child{text-align:right;font-weight:700}
+  .chk{display:flex;gap:10px;align-items:flex-start;background:var(--panel3);border:1px solid var(--line);
+    border-radius:11px;padding:9px 11px;margin-bottom:7px;cursor:pointer;font-size:12.5px;line-height:1.5}
+  .chk input{appearance:none;width:19px;height:19px;flex:0 0 auto;margin:1px 0 0;border-radius:6px;border:1.5px solid var(--line2);
+    background:#0b131b;cursor:pointer;position:relative}
+  .chk input:checked{background:var(--acc);border-color:var(--acc)}
+  .chk input:checked::after{content:"";position:absolute;left:5px;top:1.5px;width:5px;height:10px;
+    border:solid #04150f;border-width:0 2px 2px 0;transform:rotate(42deg)}
+  .chk.done{background:#0e2019;border-color:rgba(46,230,168,.35)}
+  .chk.done span{color:#a9e8d6}
+  .bar{height:6px;background:#0b131b;border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--acc),#0b9c8d);transition:width .2s}
+
+  /* ── 절차 스텝 ── */
+  .step{display:flex;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line)}
+  .step:last-child{border-bottom:0;padding-bottom:0}
+  .step .n{flex:0 0 24px;height:24px;border-radius:8px;background:#12251f;color:var(--acc);display:grid;place-items:center;
+    font-weight:900;font-size:11.5px}
+  .step h4{font-size:13px;margin-bottom:3px}
+  .step p{font-size:12.5px;color:#c3d2e0;margin:0}
+  .step p + p{margin-top:4px}
+  .kv{display:flex;gap:8px;font-size:12px;padding:5px 0;border-bottom:1px dashed rgba(43,59,77,.7)}
+  .kv:last-child{border-bottom:0}
+  .kv b{flex:0 0 74px;color:var(--muted);font-weight:700;font-size:11.5px;padding-top:1px}
+  .kv span{flex:1;color:#cfdcea}
+
+  .out{background:#0b131b;border:1px dashed var(--line2);border-radius:12px;padding:10px 11px;display:grid;gap:5px;margin-top:9px}
+  .out .ln{display:flex;justify-content:space-between;gap:10px;font-size:12.5px}
+  .out .ln span:first-child{color:var(--muted)}
+  .out .ln b{font-variant-numeric:tabular-nums}
+  .out .big{font-size:15px}
+  .warnline{font-size:11.5px;color:#ffc98a;margin-top:6px;display:none}
+  .warnline.on{display:block}
+
+  /* ── 하단 탭 ── */
+  .tabbar{position:fixed;bottom:0;left:0;right:0;z-index:60;display:grid;grid-template-columns:repeat(4,1fr);
+    background:rgba(9,14,20,.95);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+  .tabbar button{appearance:none;border:0;background:none;color:var(--dim);font:inherit;font-size:10px;font-weight:800;
+    display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 7px;cursor:pointer;position:relative;letter-spacing:-.01em}
+  .tabbar button svg{width:21px;height:21px;stroke-width:1.9}
+  .tabbar button.on{color:var(--acc)}
+  .tabbar button.on::before{content:"";position:absolute;top:0;left:50%;transform:translateX(-50%);width:26px;height:2.5px;
+    border-radius:0 0 3px 3px;background:var(--acc)}
+
+  .toast{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translate(-50%,12px);
+    background:#1b2a38;border:1px solid var(--line2);color:#eaf3fb;font-size:12.5px;font-weight:700;padding:9px 14px;
+    border-radius:99px;z-index:90;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;max-width:88vw;text-align:center}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+
+  @media (min-width:760px){
+    body{font-size:15.5px}
+    main{padding-left:20px;padding-right:20px}
+    .kpis{grid-template-columns:repeat(4,1fr)}
+    .kpi.wide{grid-column:auto}
+    .kpi.wide .v{font-size:19px}
+    .cmp{grid-template-columns:1fr 1fr}
+    #chart{height:320px !important}
+  }
+  @media (max-width:380px){
+    .chip{min-width:96px}
+    .kpi .v{font-size:15px}
+  }
+</style>
+</head>
+<body>
+
+<header class="appbar">
+  <div class="brand">
+    <div class="mark">₩</div>
+    <div class="txt"><b>투자 노트</b><small>모의투자 · 차트 · 계산기</small></div>
+  </div>
+  <button class="reset" id="resetBtn" type="button">초기화</button>
+</header>
+
+<main>
+  <!-- ═══════════ 1. 모의투자 ═══════════ -->
+  <section class="pane on" id="pane-sim" data-pane="sim">
+    <div class="card">
+      <h2><span class="ic">₩</span>내 모의 계좌<span class="sub" id="simStamp">가상 시드 1,000만 원</span></h2>
+      <div class="kpis">
+        <div class="kpi wide"><div class="k">총 평가자산</div><div class="v" id="equity">10,000,000원</div></div>
+        <div class="kpi"><div class="k">현금(예수금)</div><div class="v" id="cash">10,000,000원</div></div>
+        <div class="kpi"><div class="k">보유 평가손익</div><div class="v" id="unreal">0원</div></div>
+        <div class="kpi"><div class="k">누적 실현손익</div><div class="v" id="realized">0원</div></div>
+        <div class="kpi"><div class="k">매매 승률</div><div class="v" id="winRate">—</div></div>
+      </div>
+      <p class="tiny dim" style="margin:8px 0 0">이 화면의 시세는 학습용으로 만든 <b>가상 데이터</b>입니다. 실제 시장 가격과 무관하고, 수수료·세금·슬리피지는 반영하지 않습니다.</p>
+    </div>
+
+    <div class="card tight">
+      <div class="chips" id="chips"></div>
+      <div class="row" style="margin-top:6px;align-items:flex-end;gap:10px">
+        <div style="min-width:0">
+          <div class="tiny dim" id="symTag">KOSPI · 1봉=1일</div>
+          <div class="row" style="gap:8px;align-items:baseline">
+            <div class="num" id="priceNow" style="font-size:26px;font-weight:900;letter-spacing:-.03em">0원</div>
+            <div class="num" id="chgPct" style="font-size:13px;font-weight:800">0.00%</div>
+          </div>
+        </div>
+        <div class="sp"></div>
+        <div class="tiny dim num" id="barInfo">봉 0 / 0</div>
+      </div>
+
+      <div class="chartbox" style="margin-top:8px">
+        <canvas id="chart" height="250" aria-label="가상 캔들 차트"></canvas>
+      </div>
+      <div class="chartfoot">
+        <button class="play" id="playBtn" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          <span>재생</span>
+        </button>
+        <button class="iconbtn" id="stepBtn" type="button">+1봉</button>
+        <button class="iconbtn on" id="maToggle" type="button">이평선</button>
+      </div>
+      <div class="chartfoot" style="margin-top:6px">
+        <span class="tiny dim" style="font-weight:700">속도</span>
+        <div class="seg" id="speedSeg">
+          <button data-speed="0.5" type="button">0.5×</button>
+          <button data-speed="1" class="on" type="button">1×</button>
+          <button data-speed="2" type="button">2×</button>
+          <button data-speed="4" type="button">4×</button>
+        </div>
+      </div>
+      <p class="tiny dim" id="chartHint" style="margin:6px 0 0">재생을 누르면 봉이 하나씩 지나가며 가격이 움직입니다. 손절·목표가를 미리 정해두면 자동으로 청산됩니다.</p>
+    </div>
+
+    <div class="card">
+      <h2><span class="ic">≡</span>보유 포지션<span class="sub" id="posName">한빛바이오</span></h2>
+      <div class="posgrid">
+        <div class="b"><div class="k">보유 수량</div><div class="v num" id="posQty">0</div></div>
+        <div class="b"><div class="k">평균 단가</div><div class="v num" id="posAvg">—</div></div>
+        <div class="b"><div class="k">평가 금액</div><div class="v num" id="posValue">0원</div></div>
+        <div class="b"><div class="k">평가 손익</div><div class="v num" id="posPnl">0원</div></div>
+      </div>
+
+      <div class="g2" style="margin-top:4px">
+        <div class="field"><label for="stopPrice">손절가 (원)</label>
+          <input id="stopPrice" type="number" inputmode="numeric" placeholder="예: 7,900" min="0" step="1"></div>
+        <div class="field"><label for="targetPrice">목표가 (원)</label>
+          <input id="targetPrice" type="number" inputmode="numeric" placeholder="예: 9,600" min="0" step="1"></div>
+      </div>
+      <div class="row wrap" style="margin-top:7px">
+        <label class="switch"><input type="checkbox" id="autoExit"><span>손절·목표가 자동 청산</span></label>
+        <div class="sp"></div>
+        <button class="iconbtn" data-set="stop3" type="button">-3% 손절</button>
+        <button class="iconbtn" data-set="target6" type="button">+6% 목표</button>
+      </div>
+      <p class="tiny dim" style="margin:7px 0 0">자동 청산은 새 봉이 만들어질 때 검사합니다. 같은 봉에서 손절가와 목표가에 모두 닿으면 <b>손절로 처리</b>합니다(보수적).</p>
+    </div>
+
+    <div class="card">
+      <h2><span class="ic">↕</span>시장가 주문</h2>
+      <div class="row" style="gap:8px;margin-bottom:6px">
+        <div class="field" style="flex:1"><label for="orderQty">수량 <span id="unitLabel" class="dim">(주)</span></label>
+          <input id="orderQty" type="number" inputmode="decimal" placeholder="직접 입력" min="0" step="any"></div>
+        <button class="btn ghost sm" id="maxBuyBtn" type="button" style="align-self:flex-end;height:40px">최대</button>
+      </div>
+      <div class="row" style="gap:6px;margin-bottom:6px">
+        <div class="pcts buy" id="buyPcts">
+          <button data-side="buy" data-pct="10" type="button">10%</button>
+          <button data-side="buy" data-pct="25" type="button">25%</button>
+          <button data-side="buy" data-pct="50" type="button">50%</button>
+          <button data-side="buy" data-pct="100" type="button">100%</button>
+        </div>
+        <button class="btn buy" id="buyBtn" type="button" style="flex:0 0 84px">매수</button>
+      </div>
+      <div class="row" style="gap:6px">
+        <div class="pcts sell" id="sellPcts">
+          <button data-side="sell" data-pct="10" type="button">10%</button>
+          <button data-side="sell" data-pct="25" type="button">25%</button>
+          <button data-side="sell" data-pct="50" type="button">50%</button>
+          <button data-side="sell" data-pct="100" type="button">100%</button>
+        </div>
+        <button class="btn sell" id="sellBtn" type="button" style="flex:0 0 84px">매도</button>
+      </div>
+      <p class="tiny dim" style="margin:7px 0 0">비중 버튼은 <b>즉시 시장가</b>로 주문합니다. 매수 비중은 남은 현금, 매도 비중은 보유 수량 기준입니다.</p>
+    </div>
+
+    <div class="card">
+      <h2><span class="ic">✓</span>거래 기록<span class="sub" id="tradeCount">0건</span></h2>
+      <div class="log" id="tradeLog"><div class="empty">아직 거래 기록이 없습니다. 위에서 매수해 보세요.</div></div>
+    </div>
+  </section>
+
+  <!-- ═══════════ 2. 그래프 읽기 ═══════════ -->
+  <section class="pane" id="pane-chart" data-pane="chart">
+    <div class="card">
+      <h2><span class="ic">📈</span>급등주 그래프 읽기</h2>
+      <p class="small muted">급등주 차트는 매번 모양이 달라 보이지만, 읽는 순서는 같습니다. <b>① 캔들 → ② 거래량 → ③ 이평선 → ④ 진입 자리</b> 순으로 보면 대부분의 차트가 같은 구조로 정리됩니다.</p>
+      <div class="note">아래 그림은 원리를 설명하기 위해 그린 <b>도해</b>입니다. 실제 종목 추천이나 매수 신호가 아닙니다.</div>
+
+      <div class="lesson">
+        <h3><span class="no">01</span>캔들 한 개가 말하는 것</h3>
+        <p>봉 하나는 정해진 시간(1일·1시간 등) 동안의 <b>시가·고가·저가·종가</b>를 압축한 그림입니다. 몸통은 시가와 종가의 차이, 꼬리는 몸통 밖으로 갔다가 되돌아온 흔적입니다.</p>
+        <div class="dia">
+          <svg viewBox="0 0 340 190" role="img" aria-label="양봉과 음봉의 구조 설명 그림">
+            <g stroke="#2b3b4d" stroke-width="1">
+              <line x1="10" y1="178" x2="330" y2="178" stroke-dasharray="3 4"/>
+            </g>
+            <!-- 양봉 -->
+            <line x1="92" y1="30" x2="92" y2="152" stroke="#ff5470" stroke-width="2"/>
+            <rect x="79" y="66" width="26" height="56" rx="2" fill="#ff5470"/>
+            <text x="92" y="22" fill="#ff9fb0" font-size="10" text-anchor="middle">양봉</text>
+            <g stroke="#3a4c5f" stroke-width="1" stroke-dasharray="2 3">
+              <line x1="36" y1="30" x2="86" y2="30"/><line x1="36" y1="66" x2="76" y2="66"/>
+              <line x1="36" y1="122" x2="76" y2="122"/><line x1="36" y1="152" x2="86" y2="152"/>
+            </g>
+            <g fill="#8fa3b8" font-size="10" text-anchor="end">
+              <text x="34" y="33">고가</text><text x="34" y="69">종가</text>
+              <text x="34" y="125">시가</text><text x="34" y="155">저가</text>
+            </g>
+            <text x="112" y="99" fill="#c9d8e6" font-size="10">몸통</text>
+            <text x="112" y="112" fill="#7d92a6" font-size="9">시가↔종가 차이</text>
+            <text x="112" y="48" fill="#7d92a6" font-size="9">윗꼬리</text>
+            <text x="112" y="148" fill="#7d92a6" font-size="9">아랫꼬리</text>
+            <!-- 음봉 -->
+            <line x1="248" y1="34" x2="248" y2="150" stroke="#4d8dff" stroke-width="2"/>
+            <rect x="235" y="58" width="26" height="62" rx="2" fill="#4d8dff"/>
+            <text x="248" y="24" fill="#a7c6ff" font-size="10" text-anchor="middle">음봉</text>
+            <text x="266" y="66" fill="#7d92a6" font-size="9">시가</text>
+            <text x="266" y="124" fill="#7d92a6" font-size="9">종가</text>
+            <text x="216" y="150" fill="#7d92a6" font-size="9" text-anchor="end">저가</text>
+            <text x="300" y="86" fill="#8fa3b8" font-size="9">종가 &lt; 시가</text>
+          </svg>
+          <div class="cap">한국·중국식 색상: 오르면 빨강, 내리면 파랑</div>
+        </div>
+        <ul>
+          <li><b>긴 윗꼬리</b> = 위로 올라갔다가 팔려서 밀린 흔적. 고점 부근에서 자주 나오면 매도 물량이 많다는 뜻입니다.</li>
+          <li><b>긴 아랫꼬리</b> = 아래로 밀렸다가 다시 받아낸 흔적. 지지가 있었다는 신호로 읽습니다.</li>
+          <li><b>몸통이 긴 양봉</b> = 그 시간 동안 사려는 힘이 확실히 셌다는 뜻입니다.</li>
+          <li>봉 하나만 보고 판단하지 않습니다. <b>앞의 3~5봉과 함께</b> 봐야 의미가 생깁니다.</li>
+        </ul>
+      </div>
+
+      <div class="lesson">
+        <h3><span class="no">02</span>거래량: 급등이 진짜인지 알려주는 숫자</h3>
+        <p>가격은 <b>거래량을 동반할 때</b> 신뢰도가 올라갑니다. 평소보다 3~5배 늘어난 거래량과 함께 저항선을 뚫는 봉이 나오면, 새 자금이 들어온 돌파로 해석합니다.</p>
+        <div class="dia">
+          <svg viewBox="0 0 340 150" role="img" aria-label="거래량 급증 구간 설명 그림">
+            <g fill="#2b3b4d">
+              <rect x="24" y="96" width="9" height="34" rx="1"/><rect x="39" y="104" width="9" height="26" rx="1"/>
+              <rect x="54" y="92" width="9" height="38" rx="1"/><rect x="69" y="108" width="9" height="22" rx="1"/>
+              <rect x="84" y="100" width="9" height="30" rx="1"/><rect x="99" y="106" width="9" height="24" rx="1"/>
+              <rect x="114" y="98" width="9" height="32" rx="1"/><rect x="129" y="110" width="9" height="20" rx="1"/>
+            </g>
+            <g fill="#ff5470">
+              <rect x="144" y="34" width="9" height="96" rx="1"/>
+              <rect x="159" y="46" width="9" height="84" rx="1"/>
+              <rect x="174" y="64" width="9" height="66" rx="1"/>
+            </g>
+            <g fill="#2b3b4d">
+              <rect x="189" y="74" width="9" height="56" rx="1"/><rect x="204" y="86" width="9" height="44" rx="1"/>
+              <rect x="219" y="90" width="9" height="40" rx="1"/><rect x="234" y="96" width="9" height="34" rx="1"/>
+              <rect x="249" y="102" width="9" height="28" rx="1"/><rect x="264" y="108" width="9" height="22" rx="1"/>
+              <rect x="279" y="112" width="9" height="18" rx="1"/><rect x="294" y="108" width="9" height="22" rx="1"/>
+            </g>
+            <line x1="18" y1="118" x2="320" y2="118" stroke="#41576b" stroke-width="1" stroke-dasharray="3 4"/>
+            <text x="18" y="140" fill="#6b7f93" font-size="9">평소 거래량</text>
+            <text x="150" y="28" fill="#ff9fb0" font-size="10">거래량 3~5배 + 저항 돌파</text>
+            <text x="240" y="88" fill="#7d92a6" font-size="9">거래량 감소</text>
+          </svg>
+          <div class="cap">거래량이 실린 돌파 vs 거래량이 빠진 횡보</div>
+        </div>
+        <ul>
+          <li>가격만 오르고 거래량이 줄면 <b>추격 매수세가 약하다</b>는 신호입니다.</li>
+          <li>급등 뒤 거래량이 급감한 채 횡보하면 <b>이미 큰손이 물량을 넘겼을 가능성</b>이 있어 조심합니다.</li>
+          <li>거래량은 <b>그날의 관심</b>입니다. 다음 날 사라질 수도 있습니다.</li>
+        </ul>
+      </div>
+
+      <div class="lesson">
+        <h3><span class="no">03</span>이동평균선 5·20·60 정배열</h3>
+        <p>이평선은 최근 N개 봉의 평균 가격입니다. <b>5선(단기 심리) · 20선(한 달 흐름) · 60선(큰 추세)</b>이 위에서부터 5 &gt; 20 &gt; 60 순서로 나란히 우상향하면 <b>정배열</b>이라고 합니다.</p>
+        <div class="dia">
+          <svg viewBox="0 0 340 165" role="img" aria-label="5·20·60 이동평균선 정배열 그림">
+            <g stroke="#22303f" stroke-width="1">
+              <line x1="16" y1="30" x2="324" y2="30" stroke-dasharray="2 5"/>
+              <line x1="16" y1="70" x2="324" y2="70" stroke-dasharray="2 5"/>
+              <line x1="16" y1="110" x2="324" y2="110" stroke-dasharray="2 5"/>
+            </g>
+            <path d="M18 132 C70 128 96 112 130 100 S190 78 226 58 S292 34 322 26" fill="none" stroke="#f5c451" stroke-width="2.4"/>
+            <path d="M18 140 C80 138 110 126 146 116 S206 98 240 80 S296 58 322 50" fill="none" stroke="#a78bfa" stroke-width="2.2"/>
+            <path d="M18 148 C86 146 120 140 156 134 S214 120 248 110 S300 96 322 92" fill="none" stroke="#4cc9f0" stroke-width="2"/>
+            <g font-size="10">
+              <text x="256" y="24" fill="#f5c451">5일선</text>
+              <text x="262" y="60" fill="#a78bfa">20일선</text>
+              <text x="268" y="94" fill="#4cc9f0">60일선</text>
+            </g>
+            <text x="18" y="158" fill="#6b7f93" font-size="9">세 선이 이 순서로 벌어지며 위로 향하면 정배열(추세 상승)</text>
+          </svg>
+          <div class="cap">정배열: 5 &gt; 20 &gt; 60, 세 선 모두 우상향</div>
+        </div>
+        <ul>
+          <li>주가가 20일선 <b>위</b>에 있으면 한 달 평균보다 비싸게 거래된다는 뜻이고, 아래면 그 반대입니다.</li>
+          <li>5일선이 20일선을 아래에서 위로 뚫으면 <b>골든크로스</b>, 반대는 <b>데드크로스</b>라고 부릅니다. 신호라기보다 <b>추세 변화의 확인</b>으로 봅니다.</li>
+          <li>이평선은 지지선이 아니라 <b>'평균 가격'</b>입니다. 가격이 닿으면 반응이 나오는 자리가 자주 되지만, 반드시 버텨주지는 않습니다.</li>
+        </ul>
+      </div>
+
+      <div class="lesson">
+        <h3><span class="no">04</span>돌파 진입: 힘이 확인된 뒤에 들어간다</h3>
+        <p>전고점(저항)은 그 위에서 물린 사람들이 있는 가격입니다. 여기를 <b>거래량과 함께 뚫고 종가가 위에 남으면</b> 그 저항이 지지로 바뀔 수 있습니다.</p>
+        <div class="dia">
+          <svg viewBox="0 0 340 185" role="img" aria-label="저항 돌파 진입과 손절·목표 그림">
+            <line x1="136" y1="26" x2="262" y2="26" stroke="#2ee6a8" stroke-width="1.4" stroke-dasharray="5 4"/>
+            <text x="266" y="30" fill="#7ff0cd" font-size="10">목표</text>
+            <text x="140" y="44" fill="#ff9fb0" font-size="9" text-anchor="middle">거래량 동반 돌파</text>
+            <line x1="14" y1="100" x2="326" y2="100" stroke="#7d92a6" stroke-width="1.6" stroke-dasharray="6 5"/>
+            <text x="14" y="94" fill="#93a6ba" font-size="9">저항(전고점)</text>
+            <g stroke-width="1">
+              <line x1="34" y1="104" x2="34" y2="122" stroke="#4d8dff"/><rect x="29" y="108" width="10" height="10" fill="#4d8dff"/>
+              <line x1="56" y1="102" x2="56" y2="118" stroke="#ff5470"/><rect x="51" y="105" width="10" height="9" fill="#ff5470"/>
+              <line x1="78" y1="100" x2="78" y2="116" stroke="#4d8dff"/><rect x="73" y="103" width="10" height="9" fill="#4d8dff"/>
+              <line x1="100" y1="98" x2="100" y2="114" stroke="#ff5470"/><rect x="95" y="101" width="10" height="9" fill="#ff5470"/>
+              <line x1="122" y1="96" x2="122" y2="114" stroke="#4d8dff"/><rect x="117" y="99" width="10" height="9" fill="#4d8dff"/>
+            </g>
+            <line x1="146" y1="52" x2="146" y2="112" stroke="#ff5470" stroke-width="2"/>
+            <rect x="139" y="58" width="14" height="40" fill="#ff5470"/>
+            <g stroke-width="1">
+              <line x1="172" y1="58" x2="172" y2="76" stroke="#ff5470"/><rect x="167" y="61" width="10" height="11" fill="#ff5470"/>
+              <line x1="196" y1="64" x2="196" y2="86" stroke="#4d8dff"/><rect x="191" y="68" width="10" height="14" fill="#4d8dff"/>
+              <line x1="220" y1="70" x2="220" y2="90" stroke="#ff5470"/><rect x="215" y="73" width="10" height="12" fill="#ff5470"/>
+            </g>
+            <circle cx="146" cy="104" r="3.5" fill="#2ee6a8"/>
+            <text x="156" y="120" fill="#2ee6a8" font-size="9">진입 (돌파 확인 후)</text>
+            <line x1="136" y1="138" x2="262" y2="138" stroke="#ff6b6b" stroke-width="1.4" stroke-dasharray="5 4"/>
+            <text x="266" y="142" fill="#ff9a9a" font-size="10">손절</text>
+            <text x="14" y="168" fill="#6b7f93" font-size="9">돌파 캔들 저가가 손절선 · 돌파가 실패하면 되돌림이 빠르다</text>
+          </svg>
+          <div class="cap">돌파 진입의 3요소: 저항 확인 · 거래량 · 손절선</div>
+        </div>
+        <ul>
+          <li>저항을 <b>몇 번이나 맞고 내려왔는지</b> 볼수록 좋습니다. 여러 번 맞은 저항을 뚫으면 의미가 큽니다.</li>
+          <li>진입은 <b>돌파한 봉의 종가 확인 후</b>. 장중에 잠깐 뚫었다가 내려오는 경우가 많습니다(속임수 돌파).</li>
+          <li>손절은 <b>돌파 캔들 저가</b> 또는 저항선 바로 아래. 여기가 깨지면 돌파가 실패했다는 뜻이기 때문입니다.</li>
+        </ul>
+      </div>
+
+      <div class="lesson">
+        <h3><span class="no">05</span>눌림목 진입: 추세 안에서 조정을 산다</h3>
+        <p>급등한 종목이 잠시 쉬는 구간을 눌림목이라고 합니다. 조정이 <b>5일선·20일선 부근에서 거래량이 줄며 멈추고</b>, 다시 양봉이 나오면 추세 지속을 기대하는 자리입니다.</p>
+        <div class="dia">
+          <svg viewBox="0 0 340 175" role="img" aria-label="눌림목 진입 그림">
+            <path d="M18 140 C56 132 74 92 104 70 S150 52 178 66 S214 96 240 78 S292 50 322 42" fill="none" stroke="#a78bfa" stroke-width="2"/>
+            <g stroke-width="1">
+              <line x1="30" y1="118" x2="30" y2="140" stroke="#ff5470"/><rect x="25" y="122" width="10" height="14" fill="#ff5470"/>
+              <line x1="52" y1="98" x2="52" y2="124" stroke="#ff5470"/><rect x="47" y="102" width="10" height="18" fill="#ff5470"/>
+              <line x1="74" y1="76" x2="74" y2="104" stroke="#ff5470"/><rect x="69" y="80" width="10" height="20" fill="#ff5470"/>
+              <line x1="96" y1="62" x2="96" y2="88" stroke="#ff5470"/><rect x="91" y="66" width="10" height="18" fill="#ff5470"/>
+              <line x1="118" y1="60" x2="118" y2="86" stroke="#4d8dff"/><rect x="113" y="64" width="10" height="16" fill="#4d8dff"/>
+              <line x1="140" y1="70" x2="140" y2="96" stroke="#4d8dff"/><rect x="135" y="74" width="10" height="18" fill="#4d8dff"/>
+              <line x1="162" y1="78" x2="162" y2="88" stroke="#4d8dff"/><rect x="157" y="80" width="10" height="6" fill="#4d8dff"/>
+              <line x1="184" y1="60" x2="184" y2="86" stroke="#ff5470"/><rect x="179" y="64" width="10" height="18" fill="#ff5470"/>
+              <line x1="206" y1="52" x2="206" y2="76" stroke="#ff5470"/><rect x="201" y="56" width="10" height="16" fill="#ff5470"/>
+            </g>
+            <circle cx="184" cy="84" r="3.5" fill="#2ee6a8"/>
+            <text x="184" y="102" text-anchor="middle" fill="#2ee6a8" font-size="9">진입</text>
+            <line x1="108" y1="112" x2="232" y2="112" stroke="#ff6b6b" stroke-width="1.3" stroke-dasharray="5 4"/>
+            <text x="236" y="115" fill="#ff9a9a" font-size="9">손절</text>
+            <text x="18" y="24" fill="#93a6ba" font-size="9">1차 급등</text>
+            <text x="112" y="24" fill="#93a6ba" font-size="9">조정(눌림)</text>
+            <text x="252" y="24" fill="#93a6ba" font-size="9">추세 지속</text>
+            <text x="18" y="164" fill="#6b7f93" font-size="9">보라색 선 = 20일선(조정이 멈추는 자리로 자주 등장)</text>
+          </svg>
+          <div class="cap">급등 → 거래량 줄며 조정 → 반등 양봉에서 진입</div>
+        </div>
+        <ul>
+          <li>조정이 <b>얕고 짧을수록</b> 추세가 강합니다. 20일선을 크게 이탈하면 눌림이 아니라 추세 전환일 수 있습니다.</li>
+          <li>진입 뒤 <b>바로 오르지 않으면</b> 손절가까지 기다리지 말고 비중을 줄이는 것도 방법입니다.</li>
+        </ul>
+      </div>
+
+      <div class="lesson">
+        <h3><span class="no">06</span>손절과 분할 매도 타점</h3>
+        <p>매수 전에 <b>어디서 틀렸다고 인정할지</b>를 숫자로 정합니다. 그리고 목표가에서는 <b>한 번에 다 팔지 않고</b> 나눠 팝니다.</p>
+        <div class="dia">
+          <svg viewBox="0 0 340 180" role="img" aria-label="분할 매도 타점 그림">
+            <line x1="16" y1="40" x2="200" y2="40" stroke="#2ee6a8" stroke-width="1.4" stroke-dasharray="5 4"/>
+            <text x="204" y="43" fill="#7ff0cd" font-size="9">3차 +15% (20%)</text>
+            <line x1="16" y1="72" x2="200" y2="72" stroke="#2ee6a8" stroke-width="1.4" stroke-dasharray="5 4"/>
+            <text x="204" y="75" fill="#7ff0cd" font-size="9">2차 +10% (30%)</text>
+            <line x1="16" y1="104" x2="200" y2="104" stroke="#2ee6a8" stroke-width="1.4" stroke-dasharray="5 4"/>
+            <text x="204" y="107" fill="#7ff0cd" font-size="9">1차 +5% (50%)</text>
+            <line x1="16" y1="124" x2="200" y2="124" stroke="#7d92a6" stroke-width="1.2" stroke-dasharray="3 3"/>
+            <text x="204" y="127" fill="#93a6ba" font-size="9">평균 단가</text>
+            <line x1="16" y1="160" x2="200" y2="160" stroke="#ff6b6b" stroke-width="1.4" stroke-dasharray="5 4"/>
+            <text x="204" y="163" fill="#ff9a9a" font-size="9">손절 -4% (전량)</text>
+            <path d="M30 146 C56 138 70 112 96 96 S140 76 166 60" fill="none" stroke="#ffd166" stroke-width="2"/>
+            <g stroke="#ffd166" stroke-width="1.5">
+              <line x1="30" y1="140" x2="30" y2="152"/><line x1="52" y1="132" x2="52" y2="144"/>
+              <line x1="74" y1="118" x2="74" y2="130"/><line x1="96" y1="102" x2="96" y2="114"/>
+              <line x1="118" y1="88" x2="118" y2="100"/><line x1="140" y1="74" x2="140" y2="86"/>
+              <line x1="166" y1="58" x2="166" y2="70"/>
+            </g>
+          </svg>
+          <div class="cap">손절은 한 번에, 익절은 나눠서 (예시일 뿐 정답은 아님)</div>
+        </div>
+        <ul>
+          <li><b>손절 폭</b>은 종목 변동성에 맞춥니다. 급등주는 -3~-5%, 우량주는 -5~-8% 식으로 자기 규칙을 정합니다.</li>
+          <li><b>손익비</b>가 2:1 이상이어야 승률 40%로도 손익분기 근처에 갑니다. 손익비 1:1에서 승률 50%면 수수료·세금 때문에 손실입니다.</li>
+          <li>1차 목표에서 절반을 팔면 <b>남은 물량의 심리적 부담</b>이 크게 줄어듭니다.</li>
+          <li>5일선 이탈은 <b>단기 추세 종료</b>의 흔한 신호입니다. 남은 물량 정리의 기준으로 자주 씁니다.</li>
+        </ul>
+      </div>
+
+      <div class="lesson">
+        <h3><span class="no">07</span>여기서는 사지 않는다</h3>
+        <ul>
+          <li><b>위꼬리가 긴 봉 다음 날 추격</b>: 위에서 물린 물량이 바로 매물로 나옵니다.</li>
+          <li><b>거래량 폭발 후 첫 음봉</b>: 그날 들어온 단기 자금이 빠지는 구간일 수 있습니다.</li>
+          <li><b>5일선에서 너무 멀리 떨어진 자리</b>: 평균보다 크게 비싼 상태(이격 과대)라 되돌림이 큽니다.</li>
+          <li><b>재료가 끝난 뒤의 반등</b>: 뉴스가 소멸하면 다시 오를 이유가 약합니다.</li>
+          <li><b>거래량 없는 횡보의 상단</b>: 뚫을 힘이 없는데 미리 사는 자리입니다.</li>
+        </ul>
+        <div class="note ok"><b>가장 현실적인 규칙:</b> "모르면 사지 않는다." 이해하지 못한 종목에서 번 돈은 다음에 같은 방식으로 잃기 쉽습니다.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ 3. 단타 vs 장타 ═══════════ -->
+  <section class="pane" id="pane-strategy" data-pane="strategy">
+    <div class="card">
+      <h2><span class="ic">⚡</span>단타 vs 장타, 무엇이 다른가</h2>
+      <p class="small muted">같은 종목이라도 <b>얼마나 오래 들고 있을지</b>에 따라 필요한 기술과 손실 관리가 완전히 달라집니다. 아래 표의 숫자는 업계에서 흔히 쓰는 <b>예시 범위</b>이고 정답이 아닙니다.</p>
+      <div class="cmp">
+        <div class="cmpcol">
+          <h4><span class="dot"></span>단타 (스캘핑 · 데이)</h4>
+          <div class="cmprow"><span>보유 기간</span><span>분 단위 ~ 당일 청산</span></div>
+          <div class="cmprow"><span>목표 수익</span><span>0.5 ~ 5%</span></div>
+          <div class="cmprow"><span>손절 폭</span><span>0.5 ~ 2% (타이트)</span></div>
+          <div class="cmprow"><span>하루 시간</span><span>장중 계속 화면</span></div>
+          <div class="cmprow"><span>수수료 민감도</span><span>매우 높음</span></div>
+          <div class="cmprow"><span>필요한 것</span><span>반복 규칙 · 즉시 손절</span></div>
+        </div>
+        <div class="cmpcol long">
+          <h4><span class="dot"></span>장타 (스윙 · 장기)</h4>
+          <div class="cmprow"><span>보유 기간</span><span>2일 ~ 수개월 이상</span></div>
+          <div class="cmprow"><span>목표 수익</span><span>5 ~ 30%+</span></div>
+          <div class="cmprow"><span>손절 폭</span><span>3 ~ 8% (여유)</span></div>
+          <div class="cmprow"><span>하루 시간</span><span>10~20분 확인</span></div>
+          <div class="cmprow"><span>수수료 민감도</span><span>낮음</span></div>
+          <div class="cmprow"><span>필요한 것</span><span>추세 판단 · 인내</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="ic">±</span>장점과 단점</h2>
+      <div class="cmp" style="margin-bottom:8px">
+        <div class="cmpcol">
+          <h4><span class="dot"></span>단타</h4>
+          <ul style="margin:0;padding-left:16px">
+            <li><b>장점</b>: 하루에 여러 번 기회, 큰 추세 없이도 수익 가능, 손실이 짧게 끝남</li>
+            <li><b>단점</b>: 수수료·세금이 수익을 갉아먹음, 집중력 소모 큼, 감정적 매매에 취약, 하루 손실 한도 관리 필수</li>
+            <li><b>적합한 사람</b>: 정해진 규칙을 반복할 수 있고, 화면을 계속 볼 시간이 있으며, 손절을 즉시 실행할 수 있는 사람</li>
+            <li><b>손절 원칙</b>: 진입가 대비 1~2% 이탈 시 <b>무조건</b> 청산. 하루 -3% 도달하면 그날 매매 종료</li>
+          </ul>
+        </div>
+        <div class="cmpcol long">
+          <h4><span class="dot"></span>장타</h4>
+          <ul style="margin:0;padding-left:16px">
+            <li><b>장점</b>: 수수료 부담 적음, 시간을 덜 쓰고도 추세를 먹을 수 있음, 감정 개입이 줄어듦</li>
+            <li><b>단점</b>: 큰 하락을 견뎌야 함, 기회가 적어 기다림이 길고, 종목·재무 분석이 필요</li>
+            <li><b>적합한 사람</b>: 하루 종일 차트를 못 보지만 규칙을 지킬 수 있고, -10% 조정도 계획 안에서 견딜 수 있는 사람</li>
+            <li><b>손절 원칙</b>: 진입 근거(추세선·이평선·지지)가 깨지면 손절, 손실은 자산의 1~2% 이내로 제한</li>
+          </ul>
+        </div>
+      </div>
+      <div class="note"><b>초보자에게 흔한 조언</b> — 단타보다 <b>스윙(장타)</b>이 실력을 남기기 쉽습니다. 단타는 판단 횟수가 많아 실수도 그만큼 늘고, 수수료·세금이 수익률을 깎습니다. 다만 어떤 방식을 택하든 <b>1회 손실 한도</b>를 지키는 것이 먼저입니다.</div>
+    </div>
+
+    <div class="card">
+      <h2><span class="ic">✓</span>진입 전 필수 체크리스트<span class="sub" id="clCount">0 / 10</span></h2>
+      <div class="bar" style="margin-bottom:10px"><i id="clBar"></i></div>
+      <div id="checklist"></div>
+      <div class="row" style="margin-top:4px">
+        <button class="iconbtn" id="clClear" type="button">전체 해제</button>
+        <div class="sp"></div>
+        <span class="tiny dim">10개 중 8개 미만이면 매수를 미룹니다</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════ 4. 해외거래소 & 계산기 ═══════════ -->
+  <section class="pane" id="pane-fx" data-pane="fx">
+    <div class="card">
+      <h2><span class="ic">💸</span>해외거래소 정상 소액 입출금</h2>
+      <p class="small muted">본인 명의 계정으로, <b>합법적인 절차만</b> 따라 소액을 옮기는 순서입니다. 아래 다섯 단계를 순서대로 하면 대부분의 사고(입금 누락·자산 소실·계정 정지)를 피할 수 있습니다.</p>
+      <div class="note danger"><b>절대 하지 않는 것</b> — 불법 환치기(원화를 코인으로 바꿔 대신 송금), 타인 명의 계정·계좌 이용, 규제 우회를 위한 소액 분할 송금, 신고되지 않은 사설 거래소 이용. 이 경우 계정 동결·자산 몰수·형사 처벌 대상이 될 수 있습니다.</div>
+
+      <div class="step">
+        <div class="n">1</div>
+        <div>
+          <h4>본인 명의 계정 확인</h4>
+          <p>국내 원화거래소(업비트·빗썸 등)는 <b>실명 확인된 본인 명의 계좌</b>만 입출금을 허용합니다. 해외거래소도 KYC(신분 확인)를 마쳐야 출금이 열립니다.</p>
+          <p>이름·생년월일을 <b>여권 영문 표기</b>로 통일해 두세요. 두 거래소의 정보가 다르면 입금이 반려됩니다.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="n">2</div>
+        <div>
+          <h4>트래블룰 확인 (송·수신인 정보)</h4>
+          <p>가상자산을 거래소 사이에서 옮길 때, 보내는 사람과 받는 사람의 정보가 함께 전달되어야 합니다. 이 정보가 맞지 않으면 입금이 지연되거나 반환됩니다.</p>
+          <div class="kv"><b>현행 기준</b><span>국내 신고 사업자 간 <b>100만 원 이상</b> 이전에 송·수신인 정보 제공 의무 적용 (2022년 3월부터)</span></div>
+          <div class="kv"><b>100만 원 미만</b><span>정보 제공 의무는 없지만, <b>쪼개기 송금</b>은 이상거래 감시 대상입니다. 반복 분할 이전은 피하세요.</span></div>
+          <div class="kv"><b>개정 예정</b><span>2026년 8월 11일 국무회의에서 기준금액(100만 원) 폐지가 의결되어 <b>2027년 2월부터 모든 이전 거래</b>에 적용될 예정입니다. 해외거래소·개인지갑 거래도 위험도에 따라 허용 범위가 나뉩니다.</span></div>
+          <div class="kv"><b>필요 정보</b><span>양쪽 거래소에 등록된 <b>영문 이름(여권 표기)·생년월일</b>이 일치해야 합니다.</span></div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="n">3</div>
+        <div>
+          <h4>코인과 네트워크 선택</h4>
+          <p>같은 코인이라도 <b>네트워크(체인)가 다르면 다른 자산</b>입니다. 보내는 쪽 출금 화면의 네트워크 이름과 받는 쪽 입금 화면의 네트워크 이름을 <b>눈으로 대조</b>하세요.</p>
+          <div class="kv"><b>수수료</b><span>네트워크 혼잡도에 따라 달라집니다. 출금 화면에 표시된 수수료와 최소 출금액을 확인하세요.</span></div>
+          <div class="kv"><b>속도</b><span>빠른 네트워크를 고르되, <b>양쪽 거래소가 모두 지원하는지</b>가 먼저입니다.</span></div>
+          <div class="kv"><b>흔한 사고</b><span>이더리움(ERC-20)으로 보내야 하는데 트론(TRC-20) 주소로 보내는 경우 → 자산 복구가 매우 어렵습니다.</span></div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="n">4</div>
+        <div>
+          <h4>입금 주소 + 태그/메모 확인</h4>
+          <p>주소는 복사·붙여넣기로 넣고, <b>앞 6자리와 끝 4자리</b>를 눈으로 다시 확인하세요. 주소를 손으로 입력하면 오타 한 글자로 자산이 사라집니다.</p>
+          <div class="kv"><b>태그·메모</b><span>XRP(Destination Tag), XLM(Memo), ATOM·EOS(Memo) 등은 <b>태그를 빠뜨리면 입금이 반영되지 않습니다.</b> 태그가 있는 코인은 태그까지 정확히 입력하세요.</span></div>
+          <div class="kv"><b>주의</b><span>태그 없는 코인에 태그를 넣거나, 반대로 태그를 빼면 거래소 지원센터를 통해 복구를 요청해야 하며 수수료가 들 수 있습니다.</span></div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="n">5</div>
+        <div>
+          <h4>소액 테스트 전송 → 확인 후 본 전송</h4>
+          <p>처음 보내는 주소라면 <b>최소 금액</b>으로 먼저 보내 도착을 확인합니다. 도착 확인 후 나머지를 보내면 실수 비용이 최소화됩니다.</p>
+          <p>출금 후에는 거래소의 <b>출금 내역 상태(처리 중 → 완료)</b>와 수신 거래소의 <b>입금 내역</b>을 모두 확인하세요.</p>
+        </div>
+      </div>
+
+      <div class="note"><b>국내 ↔ 해외 이동은 코인으로</b> — 해외거래소는 원화 계좌 이체를 받지 않는 경우가 대부분입니다. 원화를 직접 보내려 하지 말고, 국내거래소에서 코인을 매수해 전송하는 정상 절차를 이용하세요. 원화로 바꿀 때는 반대 순서(해외 → 국내거래소 → 원화 출금)입니다.</div>
+      <div class="note danger"><b>세금·신고</b> — 가상자산 거래의 과세와 해외 금융계좌 신고 기준은 바뀔 수 있습니다. 금액이 커지면 국세청·기획재정부의 최신 안내를 확인하고, 필요하면 세무 전문가와 상담하세요.</div>
+
+      <div class="lesson">
+        <h3><span class="no">!</span>선물 거래 리스크</h3>
+        <ul>
+          <li><b>레버리지는 손실도 배수</b>로 만듭니다. 10배면 10% 하락에 원금이 사라집니다(청산).</li>
+          <li>청산되면 <b>원금 전액</b>을 잃고, 거래소 정책에 따라 원금을 초과하는 손실이 발생할 수 있습니다.</li>
+          <li>펀딩비·수수료가 계속 나가며, 오래 들고 있을수록 비용이 쌓입니다.</li>
+          <li>초보자는 <b>현물(직접 매수)부터</b>. 선물은 손절·비중 관리 규칙이 몸에 밴 뒤에 소액으로만.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span class="ic">🧮</span>비중 · 손익비 계산기</h2>
+      <p class="tiny dim" style="margin-top:-4px">"얼마를 잃을 수 있는가"에서 출발해 <b>매수 금액과 수량</b>을 정합니다.</p>
+      <div class="g2">
+        <div class="field"><label for="calcCapital">운용 자금 (원)</label><input id="calcCapital" type="number" inputmode="numeric" value="10000000" min="0"></div>
+        <div class="field"><label for="calcRisk">1회 허용 손실 (%)</label><input id="calcRisk" type="number" inputmode="decimal" value="2" step="0.1" min="0" max="100"></div>
+        <div class="field"><label for="calcEntry">진입가 (원)</label><input id="calcEntry" type="number" inputmode="decimal" value="10000" min="0" step="any"></div>
+        <div class="field"><label for="calcStop">손절가 (원)</label><input id="calcStop" type="number" inputmode="decimal" value="9600" min="0" step="any"></div>
+        <div class="field"><label for="calcTarget">목표가 (원)</label><input id="calcTarget" type="number" inputmode="decimal" value="11000" min="0" step="any"></div>
+        <div class="field"><label for="calcUnit">수량 단위</label>
+          <select id="calcUnit" style="width:100%;background:#0b131b;border:1px solid var(--line2);color:var(--text);border-radius:10px;padding:9px 10px;font:inherit;font-size:14px">
+            <option value="1">주 (1주 단위)</option><option value="0.0001">코인 (0.0001 단위)</option>
+          </select></div>
+      </div>
+      <div class="out" id="calcOut">
+        <div class="ln"><span>손익비 (R)</span><b id="calcRR">—</b></div>
+        <div class="ln"><span>손절 폭</span><b id="calcStopPct">—</b></div>
+        <div class="ln"><span>매수 금액 (비중)</span><b id="calcInvest">—</b></div>
+        <div class="ln"><span>매수 수량</span><b id="calcQty">—</b></div>
+        <div class="ln"><span>손절 시 손실</span><b id="calcLoss">—</b></div>
+        <div class="ln"><span>목표 도달 시 이익</span><b id="calcProfit">—</b></div>
+        <div class="ln big"><span>결과 요약</span><b id="calcVerdict">—</b></div>
+      </div>
+      <div class="warnline" id="calcWarn"></div>
+      <p class="tiny dim" style="margin:8px 0 0">손실 한도(자금 × 허용 손실%)를 손절 폭으로 나눠 수량을 계산합니다. 계산 결과는 자금 대비 비중이 100%를 넘지 않도록 제한됩니다.</p>
+    </div>
+
+    <div class="card">
+      <h2><span class="ic">⚖</span>레버리지 청산가 계산기</h2>
+      <p class="tiny dim" style="margin-top:-4px">거래소 공식과 다를 수 있는 <b>근사 계산</b>입니다. 실제 청산가는 수수료·펀딩비·유지증거금 방식에 따라 달라집니다.</p>
+      <div class="g2">
+        <div class="field"><label for="levEntry">진입가</label><input id="levEntry" type="number" inputmode="decimal" value="100" min="0" step="any"></div>
+        <div class="field"><label for="levLev">레버리지 (배)</label><input id="levLev" type="number" inputmode="decimal" value="10" min="1" max="125" step="1"></div>
+        <div class="field"><label for="levMmr">유지증거금률 (%)</label><input id="levMmr" type="number" inputmode="decimal" value="0.5" min="0" max="50" step="0.1"></div>
+        <div class="field"><label for="levDir">포지션 방향</label>
+          <select id="levDir" style="width:100%;background:#0b131b;border:1px solid var(--line2);color:var(--text);border-radius:10px;padding:9px 10px;font:inherit;font-size:14px">
+            <option value="long">롱 (매수)</option><option value="short">숏 (매도)</option>
+          </select></div>
+      </div>
+      <div class="row" style="margin-top:7px;gap:6px" id="levPresets">
+        <button class="iconbtn" data-lev="2" type="button">2×</button>
+        <button class="iconbtn" data-lev="5" type="button">5×</button>
+        <button class="iconbtn" data-lev="10" type="button">10×</button>
+        <button class="iconbtn" data-lev="20" type="button">20×</button>
+        <button class="iconbtn" data-lev="50" type="button">50×</button>
+        <button class="iconbtn" data-lev="100" type="button">100×</button>
+      </div>
+      <div class="out">
+        <div class="ln"><span>예상 청산가</span><b id="levLiq">—</b></div>
+        <div class="ln"><span>청산까지 가격 여지</span><b id="levDrop">—</b></div>
+        <div class="ln"><span>배율 대비 손실률</span><b id="levLossRate">—</b></div>
+      </div>
+      <div class="warnline" id="levWarn"></div>
+      <p class="tiny dim" style="margin:8px 0 0">롱: 진입가 × (1 − 1/레버리지 + 유지증거금률) · 숏: 진입가 × (1 + 1/레버리지 − 유지증거금률)</p>
+    </div>
+  </section>
+</main>
+
+<nav class="tabbar" id="tabbar">
+  <button data-tab="sim" class="on" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+    모의투자
+  </button>
+  <button data-tab="chart" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 14l3-4 3 3 5-7"/></svg>
+    그래프
+  </button>
+  <button data-tab="strategy" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>
+    단타·체크
+  </button>
+  <button data-tab="fx" type="button">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8h4M8 12h8M8 16h5"/></svg>
+    입출금·계산
+  </button>
+</nav>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ══════════════════════════════════════════════════════
+   0. 상수 · 데이터 정의
+   ══════════════════════════════════════════════════════ */
+var INIT_CASH = 10000000;
+var START_BAR = 50;
+var VIS = 46;                 // 화면에 보이는 봉 수
+var BASE_MS = 950;            // 1× 속도에서 봉 하나당 시간
+var KEY = 'tn_sim_v1';
+var CL_KEY = 'tn_check_v1';
+
+var SYMBOLS = [
+  {id:'hanbit', name:'한빛바이오', tag:'KOSPI · 1봉=1일', dec:0, base:8400, baseVol:520000, seed:1207, min:1200,
+   plan:[[40,-0.0003,0.0065,1],[35,0.0042,0.010,2.1],[25,0.0135,0.018,3.2],[30,-0.0045,0.012,1.3],[45,0.0102,0.015,2.4],[45,-0.0032,0.011,1.1],[20,0.0022,0.009,1.2]]},
+  {id:'daesung', name:'대성에너지솔루션', tag:'KOSDAQ · 1봉=1일', dec:0, base:14200, baseVol:310000, seed:777, min:2000,
+   plan:[[45,0.0008,0.0070,1],[30,-0.0035,0.009,0.9],[30,0.0082,0.013,2.6],[35,0.0115,0.016,2.9],[40,-0.0050,0.013,1.4],[40,0.0062,0.014,1.9],[20,0.0010,0.010,1.1]]},
+  {id:'kosmo', name:'코스모로보틱스', tag:'KOSDAQ · 1봉=1일', dec:0, base:31500, baseVol:180000, seed:4242, min:3000,
+   plan:[[35,0.0010,0.012,1],[30,0.0145,0.022,3.4],[25,-0.0072,0.018,1.6],[40,0.0120,0.020,2.8],[40,-0.0062,0.016,1.3],[50,0.0030,0.014,1.2],[20,-0.0020,0.011,1]]},
+  {id:'btc', name:'비트코인', tag:'BTC/KRW · 1봉=1일', dec:4, base:131800000, baseVol:920, seed:9091, min:10000000,
+   plan:[[50,0.0002,0.0080,1],[40,0.0062,0.011,1.8],[30,-0.0040,0.012,1.2],[50,0.0072,0.010,2.0],[40,-0.0032,0.013,1.3],[30,0.0042,0.011,1.6]]},
+  {id:'eth', name:'이더리움', tag:'ETH/KRW · 1봉=1일', dec:4, base:4620000, baseVol:5400, seed:5150, min:500000,
+   plan:[[40,-0.0005,0.010,1],[35,0.0052,0.014,2.0],[30,0.0125,0.018,2.8],[35,-0.0055,0.015,1.4],[50,0.0082,0.014,2.2],[50,-0.0022,0.012,1.2]]}
+];
+
+/* ══════════════════════════════════════════════════════
+   1. 유틸
+   ══════════════════════════════════════════════════════ */
+function mulberry32(a){
+  return function(){
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    var t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+var NF = new Intl.NumberFormat('ko-KR');
+function nfmt(n){ return NF.format(Math.round(n)); }
+function won(n){
+  var v = Math.round(n);
+  var sign = v < 0 ? '-' : '';
+  return sign + NF.format(Math.abs(v)) + '원';
+}
+function signed(n){ return (n > 0 ? '+' : n < 0 ? '-' : '') + NF.format(Math.abs(Math.round(n))); }
+function pctStr(n, digits){
+  var d = digits === undefined ? 2 : digits;
+  return (n > 0 ? '+' : n < 0 ? '-' : '') + Math.abs(n).toFixed(d) + '%';
+}
+function compact(n){
+  if (Math.abs(n) >= 100000000) return (n / 100000000).toFixed(2) + '억';
+  if (Math.abs(n) >= 10000) return Math.round(n / 10000) + '만';
+  if (Math.abs(n) >= 1000) return NF.format(Math.round(n));
+  return (Math.round(n * 100) / 100).toString();
+}
+function qtyText(sym, q){
+  if (!q) return '0';
+  if (sym.dec === 0) return NF.format(Math.round(q));
+  var s = q.toFixed(sym.dec);
+  if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
+  return s;
+}
+function floorQty(sym, q){
+  var f = sym.dec === 0 ? 1 : Math.pow(10, sym.dec);
+  return Math.floor(q * f) / f;
+}
+function clamp(n, a, b){ return Math.max(a, Math.min(b, n)); }
+function $(sel){ return document.querySelector(sel); }
+function el(id){ return document.getElementById(id); }
+function symById(id){
+  for (var i = 0; i < SYMBOLS.length; i++) if (SYMBOLS[i].id === id) return SYMBOLS[i];
+  return SYMBOLS[0];
+}
+
+/* ══════════════════════════════════════════════════════
+   2. 가상 시세 생성 (결정적)
+   ══════════════════════════════════════════════════════ */
+var BARS = {};
+var MAS = {};
+
+function genBars(cfg){
+  var rnd = mulberry32(cfg.seed);
+  var price = cfg.base;
+  var out = [];
+  for (var s = 0; s < cfg.plan.length; s++){
+    var seg = cfg.plan[s], len = seg[0], drift = seg[1], vol = seg[2], vm = seg[3] || 1;
+    for (var k = 0; k < len; k++){
+      var gap = (rnd() - 0.5) * vol * 0.45;
+      var open = Math.max(cfg.min, price * (1 + gap));
+      var ret = drift + (rnd() - 0.5) * vol * 2;
+      var close = Math.max(cfg.min, open * (1 + ret));
+      var hi = Math.max(open, close) * (1 + rnd() * vol * 1.25);
+      var lo = Math.min(open, close) * (1 - rnd() * vol * 1.25);
+      lo = Math.max(cfg.min * 0.9, lo);
+      var v = Math.round((0.55 + rnd() * 1.0) * cfg.baseVol * vm * (1 + Math.abs(ret) * 12));
+      out.push({ o:open, h:hi, l:lo, c:close, v:v });
+      price = close;
+    }
+  }
+  return out;
+}
+
+function computeMA(bars, n){
+  var res = new Array(bars.length), sum = 0;
+  for (var i = 0; i < bars.length; i++){
+    sum += bars[i].c;
+    if (i >= n) sum -= bars[i - n].c;
+    res[i] = i >= n - 1 ? sum / n : null;
+  }
+  return res;
+}
+
+SYMBOLS.forEach(function(s){
+  BARS[s.id] = genBars(s);
+  MAS[s.id] = { m5: computeMA(BARS[s.id], 5), m20: computeMA(BARS[s.id], 20), m60: computeMA(BARS[s.id], 60) };
+});
+
+/* ══════════════════════════════════════════════════════
+   3. 상태 (localStorage)
+   ══════════════════════════════════════════════════════ */
+var S;
+
+function defaultState(){
+  var st = { v:1, cash:INIT_CASH, pos:{}, trades:[], cursor:{}, stops:{}, speed:1, realized:0 };
+  SYMBOLS.forEach(function(s){
+    st.cursor[s.id] = START_BAR;
+    st.stops[s.id] = { auto:false, stop:null, target:null };
+  });
+  return st;
+}
+function loadState(){
+  var st = defaultState();
+  try {
+    var raw = localStorage.getItem(KEY);
+    if (!raw) return st;
+    var j = JSON.parse(raw);
+    if (!j || typeof j !== 'object') return st;
+    st.cash = typeof j.cash === 'number' && isFinite(j.cash) ? j.cash : INIT_CASH;
+    st.realized = typeof j.realized === 'number' && isFinite(j.realized) ? j.realized : 0;
+    st.speed = [0.5,1,2,4].indexOf(j.speed) >= 0 ? j.speed : 1;
+    st.trades = Array.isArray(j.trades) ? j.trades.slice(0, 200) : [];
+    if (j.pos && typeof j.pos === 'object'){
+      Object.keys(j.pos).forEach(function(id){
+        var p = j.pos[id];
+        if (p && typeof p.qty === 'number' && p.qty > 0 && typeof p.avg === 'number' && p.avg > 0){
+          st.pos[id] = { qty:p.qty, avg:p.avg };
+        }
+      });
+    }
+    if (j.cursor && typeof j.cursor === 'object'){
+      Object.keys(j.cursor).forEach(function(id){
+        if (st.cursor[id] !== undefined && typeof j.cursor[id] === 'number'){
+          st.cursor[id] = clamp(Math.round(j.cursor[id]), START_BAR, BARS[id].length - 1);
+        }
+      });
+    }
+    if (j.stops && typeof j.stops === 'object'){
+      Object.keys(j.stops).forEach(function(id){
+        var s = j.stops[id];
+        if (st.stops[id] && s && typeof s === 'object'){
+          st.stops[id] = {
+            auto: !!s.auto,
+            stop: typeof s.stop === 'number' && s.stop > 0 ? s.stop : null,
+            target: typeof s.target === 'number' && s.target > 0 ? s.target : null
+          };
+        }
+      });
+    }
+  } catch(e){ /* 손상된 저장값은 무시하고 새로 시작 */ }
+  return st;
+}
+function saveState(){
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
+}
+function posOf(id){ return S.pos[id] || { qty:0, avg:0 }; }
+function barsOf(id){ return BARS[id]; }
+function barNow(id){ return BARS[id][S.cursor[id]]; }
+function priceOf(id){ return BARS[id][S.cursor[id]].c; }
+
+/* ══════════════════════════════════════════════════════
+   4. 화면 상태
+   ══════════════════════════════════════════════════════ */
+var curId = SYMBOLS[0].id;
+var showMA = true;
+var playing = false;
+var rafId = null, lastTs = 0, acc = 0;
+var resetArmed = false, resetTimer = null;
+
+function toast(msg){
+  var t = el('toast');
+  t.textContent = msg;
+  t.classList.add('on');
+  clearTimeout(t._tm);
+  t._tm = setTimeout(function(){ t.classList.remove('on'); }, 1900);
+}
+
+/* ══════════════════════════════════════════════════════
+   5. 렌더링
+   ══════════════════════════════════════════════════════ */
+function renderChips(){
+  var wrap = el('chips');
+  var html = '';
+  SYMBOLS.forEach(function(s){
+    var p = priceOf(s.id);
+    var prev = BARS[s.id][Math.max(0, S.cursor[s.id] - 1)].c;
+    var ch = (p - prev) / prev * 100;
+    var cls = ch > 0 ? 'up' : ch < 0 ? 'down' : 'dim';
+    html += '<button class="chip' + (s.id === curId ? ' on' : '') + '" data-sym="' + s.id + '" type="button">'
+         + '<b>' + s.name + '</b>'
+         + '<span>' + nfmt(p) + '원 <em class="' + cls + '" style="font-style:normal">' + pctStr(ch, 1) + '</em></span>'
+         + '</button>';
+  });
+  wrap.innerHTML = html;
+}
+
+function renderHead(){
+  var s = symById(curId);
+  var bars = barsOf(curId);
+  var b = barNow(curId);
+  var prev = bars[Math.max(0, S.cursor[curId] - 1)].c;
+  var ch = (b.c - prev) / prev * 100;
+  var pn = el('priceNow');
+  pn.textContent = nfmt(b.c) + '원';
+  pn.className = 'num ' + (ch > 0 ? 'up' : ch < 0 ? 'down' : '');
+  pn.style.fontSize = '26px'; pn.style.fontWeight = '900'; pn.style.letterSpacing = '-.03em';
+  var cp = el('chgPct');
+  cp.textContent = pctStr(ch);
+  cp.className = 'num ' + (ch > 0 ? 'up' : ch < 0 ? 'down' : 'dim');
+  el('symTag').textContent = s.tag;
+  el('barInfo').textContent = '봉 ' + (S.cursor[curId] + 1) + ' / ' + bars.length;
+  el('posName').textContent = s.name;
+  el('unitLabel').textContent = s.dec === 0 ? '(주)' : '(코인)';
+  el('stopPrice').placeholder = '예: ' + nfmt(Math.round(b.c * 0.96));
+  el('targetPrice').placeholder = '예: ' + nfmt(Math.round(b.c * 1.06));
+  el('stopPrice').step = s.dec === 0 ? '1' : '0.0001';
+  el('targetPrice').step = s.dec === 0 ? '1' : '0.0001';
+  el('orderQty').step = s.dec === 0 ? '1' : '0.0001';
+  el('orderQty').placeholder = s.dec === 0 ? '직접 입력 (주)' : '직접 입력 (코인)';
+  var endNow = S.cursor[curId] >= bars.length - 1;
+  el('stepBtn').disabled = endNow;
+  el('stepBtn').style.opacity = endNow ? '.45' : '1';
+  el('chartHint').textContent = endNow
+    ? '차트의 마지막 봉입니다. 다른 종목을 보거나 초기화하면 처음부터 다시 재생됩니다.'
+    : '재생을 누르면 봉이 하나씩 지나가며 가격이 움직입니다. 손절·목표가를 미리 정해두면 자동으로 청산됩니다.';
+}
+
+function equity(){
+  var total = S.cash;
+  Object.keys(S.pos).forEach(function(id){
+    if (BARS[id]) total += S.pos[id].qty * priceOf(id);
+  });
+  return total;
+}
+function unrealized(){
+  var u = 0;
+  Object.keys(S.pos).forEach(function(id){
+    if (BARS[id]) u += S.pos[id].qty * (priceOf(id) - S.pos[id].avg);
+  });
+  return u;
+}
+function winStats(){
+  var sells = S.trades.filter(function(t){ return t.side === 'sell'; });
+  if (!sells.length) return { rate:null, n:0, wins:0 };
+  var wins = sells.filter(function(t){ return (t.pnl || 0) > 0; }).length;
+  return { rate: wins / sells.length * 100, n:sells.length, wins:wins };
+}
+
+function renderAccount(){
+  var eq = equity(), u = unrealized(), w = winStats();
+  el('equity').textContent = won(eq);
+  el('cash').textContent = won(S.cash);
+  var ue = el('unreal');
+  ue.textContent = (u > 0 ? '+' : '') + won(u);
+  ue.className = 'v ' + (u > 0 ? 'up' : u < 0 ? 'down' : '');
+  var re = el('realized');
+  re.textContent = (S.realized > 0 ? '+' : '') + won(S.realized);
+  re.className = 'v ' + (S.realized > 0 ? 'up' : S.realized < 0 ? 'down' : '');
+  el('winRate').textContent = w.rate === null ? '—' : w.rate.toFixed(0) + '% (' + w.wins + '/' + w.n + ')';
+  el('tradeCount').textContent = S.trades.length + '건';
+  el('simStamp').textContent = '가상 시드 ' + nfmt(INIT_CASH) + '원';
+}
+
+function renderPosition(){
+  var s = symById(curId), p = posOf(curId), price = priceOf(curId);
+  el('posQty').textContent = qtyText(s, p.qty) + (s.dec === 0 ? '주' : '');
+  el('posAvg').textContent = p.qty > 0 ? nfmt(p.avg) + '원' : '—';
+  el('posValue').textContent = won(p.qty * price);
+  var pnl = p.qty * (price - p.avg);
+  var pnlPct = p.qty > 0 ? (price - p.avg) / p.avg * 100 : 0;
+  var pe = el('posPnl');
+  pe.textContent = p.qty > 0 ? ((pnl > 0 ? '+' : '') + won(pnl) + ' (' + pctStr(pnlPct, 1) + ')') : '0원';
+  pe.className = 'v num ' + (pnl > 0 ? 'up' : pnl < 0 ? 'down' : '');
+
+  var st = S.stops[curId] || { auto:false, stop:null, target:null };
+  el('autoExit').checked = !!st.auto;
+  if (document.activeElement !== el('stopPrice')){
+    el('stopPrice').value = st.stop ? String(s.dec === 0 ? Math.round(st.stop) : st.stop) : '';
+  }
+  if (document.activeElement !== el('targetPrice')){
+    el('targetPrice').value = st.target ? String(s.dec === 0 ? Math.round(st.target) : st.target) : '';
+  }
+}
+
+function renderLog(){
+  var box = el('tradeLog');
+  if (!S.trades.length){
+    box.innerHTML = '<div class="empty">아직 거래 기록이 없습니다. 위에서 매수해 보세요.</div>';
+    return;
+  }
+  var html = '';
+  var list = S.trades.slice(-40).reverse();
+  list.forEach(function(t){
+    var s = symById(t.sym);
+    var isBuy = t.side === 'buy';
+    var pl = '';
+    if (!isBuy){
+      var v = t.pnl || 0;
+      pl = '<div class="pl ' + (v > 0 ? 'up' : v < 0 ? 'down' : 'dim') + '">' + signed(v) + '</div>';
+    } else {
+      pl = '<div class="pl dim">' + (t.why === 'auto' ? '자동' : '') + '</div>';
+    }
+    html += '<div class="lrow">'
+         +  '<div class="side ' + (isBuy ? 'b' : 's') + '">' + (isBuy ? '매수' : '매도') + '</div>'
+         +  '<div><div class="nm">' + s.name + '</div>'
+         +  '<div class="dt">' + qtyText(s, t.qty) + (s.dec === 0 ? '주' : '') + ' · ' + nfmt(t.price) + '원 · '
+         +  (t.bar + 1) + '봉' + (t.why === 'stop' ? ' · 손절 청산' : t.why === 'target' ? ' · 목표 청산' : '') + '</div></div>'
+         +  pl
+         +  '</div>';
+  });
+  box.innerHTML = html;
+}
+
+/* ── 차트 ── */
+function drawChart(){
+  var cv = el('chart');
+  if (!cv) return;
+  var box = cv.parentElement;
+  var cssW = Math.max(200, box.clientWidth - 8);
+  var cssH = window.innerWidth >= 760 ? 300 : (window.innerWidth < 380 ? 230 : 252);
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.style.width = cssW + 'px';
+  cv.style.height = cssH + 'px';
+  cv.width = Math.round(cssW * dpr);
+  cv.height = Math.round(cssH * dpr);
+  var g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, cssW, cssH);
+
+  var bars = barsOf(curId), cursor = S.cursor[curId];
+  var end = cursor + 1, start = Math.max(0, end - VIS);
+  var view = bars.slice(start, end);
+  if (!view.length) return;
+
+  var padL = 6, padR = 48, padT = 12, padB = 8, gapY = 10;
+  var volH = Math.round(cssH * 0.19);
+  var priceH = cssH - padT - padB - volH - gapY;
+  var w = cssW - padL - padR;
+  var hi = -Infinity, lo = Infinity, vmax = 0;
+  view.forEach(function(b){ if (b.h > hi) hi = b.h; if (b.l < lo) lo = b.l; if (b.v > vmax) vmax = b.v; });
+  var st = S.stops[curId] || {};
+  if (st.auto){
+    if (st.stop && st.stop > 0) { hi = Math.max(hi, st.stop * 1.01); lo = Math.min(lo, st.stop * 0.99); }
+    if (st.target && st.target > 0) { hi = Math.max(hi, st.target * 1.01); lo = Math.min(lo, st.target * 0.99); }
+  }
+  var pad = (hi - lo) * 0.07 || hi * 0.01;
+  hi += pad; lo -= pad;
+  var step = w / view.length;
+  var bw = Math.max(2.5, step * 0.62);
+  var py = function(v){ return padT + (hi - v) / (hi - lo) * priceH; };
+
+  g.font = '10px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+  g.textBaseline = 'middle';
+
+  // 가로 그리드 + 가격 라벨
+  for (var i = 0; i <= 4; i++){
+    var v = lo + (hi - lo) * (i / 4);
+    var y = py(v);
+    g.strokeStyle = 'rgba(43,59,77,.55)';
+    g.lineWidth = 1;
+    g.beginPath(); g.moveTo(padL, y); g.lineTo(padL + w, y); g.stroke();
+    g.fillStyle = '#5f7488';
+    g.textAlign = 'left';
+    g.fillText(compact(v), padL + w + 6, y);
+  }
+
+  // 봉
+  view.forEach(function(b, i){
+    var x = padL + step * (i + 0.5);
+    var up = b.c >= b.o;
+    var color = up ? '#ff5470' : '#4d8dff';
+    g.strokeStyle = color;
+    g.lineWidth = 1;
+    g.beginPath();
+    g.moveTo(Math.round(x) + 0.5, py(b.h));
+    g.lineTo(Math.round(x) + 0.5, py(b.l));
+    g.stroke();
+    var yO = py(b.o), yC = py(b.c);
+    var top = Math.min(yO, yC), h = Math.max(1.4, Math.abs(yC - yO));
+    g.fillStyle = color;
+    g.fillRect(x - bw / 2, top, bw, h);
+  });
+
+  // 이평선
+  if (showMA){
+    var sets = [{arr:MAS[curId].m5, color:'#f5c451', width:1.5}, {arr:MAS[curId].m20, color:'#a78bfa', width:1.4}, {arr:MAS[curId].m60, color:'#4cc9f0', width:1.2}];
+    sets.forEach(function(set){
+      g.strokeStyle = set.color;
+      g.lineWidth = set.width;
+      g.beginPath();
+      var started = false;
+      for (var i2 = 0; i2 < view.length; i2++){
+        var val = set.arr[start + i2];
+        if (val === null || val === undefined) { started = false; continue; }
+        var x2 = padL + step * (i2 + 0.5), y2 = py(val);
+        if (!started){ g.moveTo(x2, y2); started = true; } else { g.lineTo(x2, y2); }
+      }
+      g.stroke();
+    });
+  }
+
+  // 손절·목표선
+  if (st.auto){
+    var drawLine = function(price, color, label){
+      if (!price || price <= 0) return;
+      var y = py(price);
+      if (y < padT - 2 || y > padT + priceH + 2) return;
+      g.setLineDash([5, 4]); g.strokeStyle = color; g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(padL, y); g.lineTo(padL + w, y); g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = color; g.textAlign = 'left';
+      g.fillText(label, padL + w + 6, y);
+    };
+    drawLine(st.target, '#2ee6a8', '목표');
+    drawLine(st.stop, '#ff6b6b', '손절');
+  }
+
+  // 현재가
+  var last = view[view.length - 1];
+  var yl = py(last.c);
+  g.setLineDash([3, 3]);
+  g.strokeStyle = last.c >= last.o ? 'rgba(255,84,112,.75)' : 'rgba(77,141,255,.75)';
+  g.lineWidth = 1;
+  g.beginPath(); g.moveTo(padL, yl); g.lineTo(padL + w, yl); g.stroke();
+  g.setLineDash([]);
+  var pillTxt = compact(last.c);
+  var tw = g.measureText(pillTxt).width + 10;
+  var pillY = clamp(yl - 8, 2, cssH - volH - 18);
+  g.fillStyle = last.c >= last.o ? '#ff5470' : '#4d8dff';
+  g.beginPath();
+  if (g.roundRect) { g.roundRect(padL + w + 2, pillY, Math.min(tw, padR - 4), 16, 4); } else { g.rect(padL + w + 2, pillY, Math.min(tw, padR - 4), 16); }
+  g.fill();
+  g.fillStyle = '#0a121a';
+  g.textAlign = 'left';
+  g.fillText(pillTxt, padL + w + 7, pillY + 8.5);
+
+  // 거래량
+  var volTop = padT + priceH + gapY;
+  var maxVol = vmax || 1;
+  view.forEach(function(b, i){
+    var x = padL + step * (i + 0.5);
+    var h2 = Math.max(1, b.v / maxVol * (volH - 4));
+    g.fillStyle = b.c >= b.o ? 'rgba(255,84,112,.45)' : 'rgba(77,141,255,.45)';
+    g.fillRect(x - bw / 2, volTop + (volH - h2), bw, h2);
+  });
+  g.fillStyle = '#4e6275';
+  g.textAlign = 'left';
+  g.fillText('거래량', padL + 2, volTop + 6);
+
+  // 이평선 범례
+  if (showMA){
+    var lx = padL + 2;
+    g.fillStyle = '#f5c451'; g.fillText('5선', lx, padT + 4);
+    g.fillStyle = '#a78bfa'; g.fillText('20선', lx + 26, padT + 4);
+    if (MAS[curId].m60[cursor] !== null && MAS[curId].m60[cursor] !== undefined){
+      g.fillStyle = '#4cc9f0'; g.fillText('60선', lx + 56, padT + 4);
+    }
+  }
+}
+
+function renderAll(){
+  renderChips();
+  renderHead();
+  renderAccount();
+  renderPosition();
+  renderLog();
+  drawChart();
+  renderPlay();
+}
+
+/* ══════════════════════════════════════════════════════
+   6. 매매
+   ══════════════════════════════════════════════════════ */
+function pushTrade(t){
+  S.trades.push(t);
+  if (S.trades.length > 200) S.trades = S.trades.slice(-200);
+}
+
+function buyAtMarket(rawQty, note){
+  var s = symById(curId);
+  var price = priceOf(curId);
+  var qty = floorQty(s, rawQty);
+  if (!(qty > 0)) { toast('수량이 0입니다. 비중이나 수량을 확인하세요.'); return false; }
+  var cost = qty * price;
+  if (cost > S.cash + 1e-6){
+    qty = floorQty(s, S.cash / price);
+    cost = qty * price;
+  }
+  if (!(qty > 0) || cost > S.cash + 1e-6){ toast('현금이 부족합니다.'); return false; }
+  var p = posOf(curId);
+  var newQty = p.qty + qty;
+  var newAvg = (p.avg * p.qty + cost) / newQty;
+  S.pos[curId] = { qty:newQty, avg:newAvg };
+  S.cash -= cost;
+  pushTrade({ side:'buy', sym:curId, qty:qty, price:price, bar:S.cursor[curId], why:note || 'market' });
+  saveState();
+  renderAll();
+  toast(s.name + ' ' + qtyText(s, qty) + (s.dec === 0 ? '주' : '') + ' 매수 @ ' + nfmt(price) + '원');
+  return true;
+}
+
+function sellAtMarket(rawQty, why, fillPrice){
+  var s = symById(curId);
+  var p = posOf(curId);
+  if (!(p.qty > 0)) { toast('보유 수량이 없습니다.'); return false; }
+  var qty = Math.min(floorQty(s, rawQty), p.qty);
+  if (qty <= 0) { toast('수량이 0입니다.'); return false; }
+  var price = fillPrice || priceOf(curId);
+  var proceeds = qty * price;
+  var pnl = (price - p.avg) * qty;
+  var remain = p.qty - qty;
+  if (remain <= 1e-9) delete S.pos[curId];
+  else S.pos[curId] = { qty:remain, avg:p.avg };
+  S.cash += proceeds;
+  S.realized += pnl;
+  pushTrade({ side:'sell', sym:curId, qty:qty, price:price, bar:S.cursor[curId], pnl:pnl, why:why || 'market' });
+  saveState();
+  renderAll();
+  var label = why === 'stop' ? '손절 청산' : why === 'target' ? '목표 청산' : '매도';
+  toast(s.name + ' ' + qtyText(s, qty) + (s.dec === 0 ? '주' : '') + ' ' + label + ' @ ' + nfmt(price) + '원 (' + (pnl > 0 ? '+' : '') + signed(pnl) + ')');
+  return true;
+}
+
+function autoCheck(){
+  var s = symById(curId);
+  var p = posOf(curId);
+  var st = S.stops[curId];
+  if (!st || !st.auto || !(p.qty > 0)) return;
+  var b = barNow(curId);
+  if (st.stop && b.l <= st.stop){
+    var fill = b.o <= st.stop ? b.o : st.stop;
+    sellAtMarket(p.qty, 'stop', fill);
+    return;
+  }
+  if (st.target && b.h >= st.target){
+    var fill2 = b.o >= st.target ? b.o : st.target;
+    sellAtMarket(p.qty, 'target', fill2);
+  }
+}
+
+/* ══════════════════════════════════════════════════════
+   7. 재생
+   ══════════════════════════════════════════════════════ */
+function renderPlay(){
+  var btn = el('playBtn');
+  var span = btn.querySelector('span');
+  var icon = btn.querySelector('svg');
+  if (playing){
+    btn.classList.remove('paused');
+    span.textContent = '일시정지';
+    icon.innerHTML = '<rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/>';
+  } else {
+    btn.classList.add('paused');
+    span.textContent = '재생';
+    icon.innerHTML = '<path d="M8 5v14l11-7z"/>';
+  }
+  var segs = document.querySelectorAll('#speedSeg button');
+  for (var i = 0; i < segs.length; i++){
+    segs[i].classList.toggle('on', parseFloat(segs[i].getAttribute('data-speed')) === S.speed);
+  }
+  el('maToggle').classList.toggle('on', showMA);
+}
+
+function stepBars(n){
+  var bars = barsOf(curId);
+  var moved = 0;
+  for (var i = 0; i < n; i++){
+    if (S.cursor[curId] >= bars.length - 1) break;
+    S.cursor[curId] += 1;
+    moved++;
+    autoCheck();
+    if (!posOf(curId).qty && S.stops[curId] && S.stops[curId].auto){
+      // 자동 청산 후에도 계속 진행
+    }
+  }
+  if (moved){
+    saveState();
+    renderHead(); renderAccount(); renderPosition(); renderLog(); drawChart(); renderChips();
+  }
+  if (S.cursor[curId] >= bars.length - 1 && playing) stopPlay(true);
+  return moved;
+}
+
+function loop(ts){
+  if (!playing) return;
+  if (!lastTs) lastTs = ts;
+  var dt = ts - lastTs;
+  lastTs = ts;
+  acc += dt;
+  var interval = BASE_MS / S.speed;
+  var guard = 0;
+  while (acc >= interval && playing && guard < 30){
+    acc -= interval; guard++;
+    if (stepBars(1) === 0){ stopPlay(true); return; }
+  }
+  rafId = requestAnimationFrame(loop);
+}
+function startPlay(){
+  if (S.cursor[curId] >= barsOf(curId).length - 1){ toast('마지막 봉입니다. 다른 종목을 보거나 초기화하세요.'); return; }
+  playing = true; lastTs = 0; acc = 0;
+  renderPlay();
+  rafId = requestAnimationFrame(loop);
+}
+function stopPlay(ended){
+  playing = false;
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = null;
+  renderPlay();
+  if (ended) toast('차트의 마지막 봉에 도달했습니다.');
+}
+
+/* ══════════════════════════════════════════════════════
+   8. 체크리스트
+   ══════════════════════════════════════════════════════ */
+var CHECK_ITEMS = [
+  '이 종목이 오늘 오르는 이유를 한 문장으로 설명할 수 있다',
+  '진입 근거가 차트에 있다 (돌파 확인 또는 눌림목 지지)',
+  '손절가를 숫자로 정했다 (대충이 아니라 가격)',
+  '손절 시 잃는 금액이 전체 자산의 1~2% 이내다',
+  '목표가가 있고 손익비가 2:1 이상이다',
+  '오늘 이미 정한 손실 한도를 넘기지 않았다',
+  '시장 전체(코스피·나스닥)가 급락 중이 아니다',
+  '거래량이 평소보다 늘었다 (돌파라면 특히)',
+  '놓칠까 봐 조급해서 사는 것이 아니다 (FOMO 점검)',
+  '매수 후 30분은 화면을 볼 수 있다'
+];
+var checks = [];
+try {
+  var rawCl = localStorage.getItem(CL_KEY);
+  var parsed = rawCl ? JSON.parse(rawCl) : null;
+  checks = Array.isArray(parsed) && parsed.length === CHECK_ITEMS.length ? parsed.map(Boolean) : CHECK_ITEMS.map(function(){ return false; });
+} catch(e){ checks = CHECK_ITEMS.map(function(){ return false; }); }
+
+function renderChecklist(){
+  var box = el('checklist');
+  var html = '';
+  CHECK_ITEMS.forEach(function(txt, i){
+    html += '<label class="chk' + (checks[i] ? ' done' : '') + '">'
+         +  '<input type="checkbox" data-ci="' + i + '"' + (checks[i] ? ' checked' : '') + '>'
+         +  '<span>' + txt + '</span></label>';
+  });
+  box.innerHTML = html;
+  var done = checks.filter(Boolean).length;
+  el('clCount').textContent = done + ' / ' + CHECK_ITEMS.length;
+  el('clBar').style.width = (done / CHECK_ITEMS.length * 100) + '%';
+}
+function saveChecks(){
+  try { localStorage.setItem(CL_KEY, JSON.stringify(checks)); } catch(e){}
+}
+
+/* ══════════════════════════════════════════════════════
+   9. 계산기
+   ══════════════════════════════════════════════════════ */
+function numVal(id, dflt){
+  var v = parseFloat(el(id).value);
+  return isFinite(v) ? v : dflt;
+}
+function calcPosition(){
+  var capital = numVal('calcCapital', 0);
+  var riskPct = numVal('calcRisk', 0);
+  var entry = numVal('calcEntry', 0);
+  var stop = numVal('calcStop', 0);
+  var target = numVal('calcTarget', 0);
+  var unit = parseFloat(el('calcUnit').value) || 1;
+  var warn = el('calcWarn');
+  warn.classList.remove('on');
+
+  if (!(capital > 0) || !(entry > 0)){
+    ['calcRR','calcStopPct','calcInvest','calcQty','calcLoss','calcProfit','calcVerdict'].forEach(function(id){ el(id).textContent = '—'; });
+    warn.textContent = '운용 자금과 진입가를 0보다 크게 입력하세요.';
+    warn.classList.add('on');
+    return;
+  }
+  if (!(stop > 0) || stop >= entry){
+    ['calcRR','calcQty','calcLoss'].forEach(function(id){ el(id).textContent = '—'; });
+    warn.textContent = '손절가는 진입가보다 낮아야 합니다 (롱 기준).';
+    warn.classList.add('on');
+  }
+  var riskPerUnit = entry - stop;
+  var stopPct = riskPerUnit / entry * 100;
+  var lossBudget = capital * riskPct / 100;
+  var qtyByRisk = riskPerUnit > 0 ? lossBudget / riskPerUnit : 0;
+  var qtyByCash = capital / entry;
+  var qtyRaw = Math.min(qtyByRisk, qtyByCash);
+  var qty = Math.floor(qtyRaw / unit) * unit;
+  if (qty < 0) qty = 0;
+  var invest = qty * entry;
+  var weight = invest / capital * 100;
+  var loss = qty * Math.max(0, riskPerUnit);
+  var profit = target > entry ? qty * (target - entry) : 0;
+  var rr = riskPerUnit > 0 && target > entry ? (target - entry) / riskPerUnit : 0;
+
+  el('calcStopPct').textContent = isFinite(stopPct) ? stopPct.toFixed(2) + '%' : '—';
+  el('calcInvest').textContent = won(invest) + ' (' + weight.toFixed(1) + '%)';
+  el('calcQty').textContent = unit === 1 ? nfmt(qty / 1) + '주' : qty.toFixed(4) + '개';
+  el('calcLoss').textContent = won(loss);
+  el('calcProfit').textContent = target > entry ? won(profit) : '목표가를 입력하세요';
+  el('calcRR').textContent = rr > 0 ? '1 : ' + rr.toFixed(2) : '—';
+  var v = el('calcVerdict');
+  if (!(target > entry)){
+    v.textContent = '목표가를 진입가보다 높게';
+    v.className = 'down';
+  } else if (rr >= 2){
+    v.textContent = '손익비 ' + rr.toFixed(1) + ':1 — 규칙에 맞음';
+    v.className = 'acc';
+  } else if (rr >= 1.5){
+    v.textContent = '손익비 ' + rr.toFixed(1) + ':1 — 애매함';
+    v.className = 'gold';
+  } else {
+    v.textContent = '손익비 ' + rr.toFixed(1) + ':1 — 불리함';
+    v.className = 'down';
+  }
+  if (riskPerUnit > 0 && riskPct > 0 && lossBudget > 0 && qtyByRisk > qtyByCash){
+    warn.textContent = '손실 한도로 계산한 수량이 자금보다 큽니다. 자금 100%까지만 표시했습니다.';
+    warn.classList.add('on');
+  } else if (unit > 1 && qty === 0){
+    warn.textContent = '1주 가격이 손실 한도보다 커서 1주도 살 수 없습니다. 손절 폭을 좁히거나 자금을 늘리세요.';
+    warn.classList.add('on');
+  }
+}
+
+function calcLeverage(){
+  var entry = numVal('levEntry', 0);
+  var lev = numVal('levLev', 0);
+  var mmr = numVal('levMmr', 0);
+  var dir = el('levDir').value;
+  var warn = el('levWarn');
+  warn.classList.remove('on');
+  if (!(entry > 0) || !(lev >= 1)){
+    el('levLiq').textContent = '—'; el('levDrop').textContent = '—'; el('levLossRate').textContent = '—';
+    warn.textContent = '진입가와 레버리지(1배 이상)를 입력하세요.';
+    warn.classList.add('on');
+    return;
+  }
+  var liq;
+  if (dir === 'long') liq = entry * (1 - 1 / lev + mmr / 100);
+  else liq = entry * (1 + 1 / lev - mmr / 100);
+  if (liq < 0) liq = 0;
+  var dist = Math.abs(liq - entry) / entry * 100;
+  el('levLiq').textContent = entry >= 1000 ? won(liq) : liq.toFixed(3);
+  el('levDrop').textContent = dist.toFixed(2) + '% ' + (dir === 'long' ? '하락' : '상승') + ' 시 청산';
+  el('levLossRate').textContent = '레버리지 ' + lev + '배 → 가격 ' + (100 / lev).toFixed(2) + '% 변동에 원금 소진';
+  if (lev >= 20){
+    warn.textContent = '20배 이상은 정상적인 변동만으로도 청산될 수 있습니다. 초보자에게 권하지 않습니다.';
+    warn.classList.add('on');
+  } else if (liq <= 0){
+    warn.textContent = '유지증거금률이 너무 커서 청산가가 0 이하로 계산됩니다.';
+    warn.classList.add('on');
+  }
+}
+
+/* ══════════════════════════════════════════════════════
+   10. 탭
+   ══════════════════════════════════════════════════════ */
+function switchTab(name){
+  var panes = document.querySelectorAll('.pane');
+  for (var i = 0; i < panes.length; i++) panes[i].classList.toggle('on', panes[i].getAttribute('data-pane') === name);
+  var btns = document.querySelectorAll('#tabbar button');
+  for (var j = 0; j < btns.length; j++) btns[j].classList.toggle('on', btns[j].getAttribute('data-tab') === name);
+  if (name !== 'sim' && playing) stopPlay(false);
+  window.scrollTo(0, 0);
+  if (name === 'sim') requestAnimationFrame(drawChart);
+}
+
+/* ══════════════════════════════════════════════════════
+   11. 이벤트 연결
+   ══════════════════════════════════════════════════════ */
+function bind(){
+  // 탭
+  el('tabbar').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-tab]');
+    if (b) switchTab(b.getAttribute('data-tab'));
+  });
+
+  // 종목 선택
+  el('chips').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-sym]');
+    if (!b) return;
+    curId = b.getAttribute('data-sym');
+    renderAll();
+  });
+
+  // 재생 컨트롤
+  el('playBtn').addEventListener('click', function(){
+    if (playing) stopPlay(false); else startPlay();
+  });
+  el('stepBtn').addEventListener('click', function(){
+    if (playing) stopPlay(false);
+    if (stepBars(1) === 0) toast('마지막 봉입니다.');
+  });
+  el('speedSeg').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-speed]');
+    if (!b) return;
+    S.speed = parseFloat(b.getAttribute('data-speed'));
+    saveState(); renderPlay();
+    acc = 0; lastTs = 0;
+  });
+  el('maToggle').addEventListener('click', function(){
+    showMA = !showMA;
+    renderPlay(); drawChart();
+  });
+
+  // 주문
+  el('orderQty').addEventListener('keydown', function(e){
+    if (e.key === 'Enter'){ e.preventDefault(); buyAtMarket(parseFloat(el('orderQty').value) || 0); }
+  });
+  el('maxBuyBtn').addEventListener('click', function(){
+    var s = symById(curId);
+    var q = floorQty(s, S.cash / priceOf(curId));
+    el('orderQty').value = String(q);
+  });
+  el('buyBtn').addEventListener('click', function(){
+    var q = parseFloat(el('orderQty').value);
+    if (!(q > 0)){ toast('수량을 입력하세요.'); return; }
+    buyAtMarket(q);
+  });
+  el('sellBtn').addEventListener('click', function(){
+    var q = parseFloat(el('orderQty').value);
+    if (!(q > 0)){ toast('수량을 입력하세요.'); return; }
+    sellAtMarket(q);
+  });
+  el('buyPcts').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-pct]');
+    if (!b) return;
+    var pct = parseFloat(b.getAttribute('data-pct'));
+    var s = symById(curId);
+    var q = floorQty(s, S.cash * pct / 100 / priceOf(curId));
+    buyAtMarket(q);
+  });
+  el('sellPcts').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-pct]');
+    if (!b) return;
+    var pct = parseFloat(b.getAttribute('data-pct'));
+    var p = posOf(curId);
+    if (!(p.qty > 0)){ toast('보유 수량이 없습니다.'); return; }
+    sellAtMarket(pct === 100 ? p.qty : p.qty * pct / 100);
+  });
+
+  // 손절·목표
+  function applyStops(){
+    var s = symById(curId);
+    var st = S.stops[curId] || { auto:false, stop:null, target:null };
+    var sv = parseFloat(el('stopPrice').value);
+    var tv = parseFloat(el('targetPrice').value);
+    st.stop = (isFinite(sv) && sv > 0) ? sv : null;
+    st.target = (isFinite(tv) && tv > 0) ? tv : null;
+    st.auto = el('autoExit').checked;
+    if (st.stop && st.target && st.target <= st.stop){
+      toast('목표가는 손절가보다 높아야 합니다.');
+    }
+    S.stops[curId] = st;
+    saveState();
+    drawChart();
+  }
+  ['stopPrice','targetPrice'].forEach(function(id){
+    el(id).addEventListener('change', applyStops);
+    el(id).addEventListener('blur', applyStops);
+  });
+  el('autoExit').addEventListener('change', function(){
+    var st = S.stops[curId] || { auto:false, stop:null, target:null };
+    st.auto = el('autoExit').checked;
+    S.stops[curId] = st;
+    if (st.auto && !st.stop && !st.target) toast('손절가나 목표가를 먼저 입력하세요.');
+    saveState();
+    drawChart();
+  });
+  document.querySelectorAll('[data-set]').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var kind = btn.getAttribute('data-set');
+      var p = posOf(curId);
+      var base = p.qty > 0 ? p.avg : priceOf(curId);
+      var s = symById(curId);
+      var v = kind === 'stop3' ? base * 0.97 : base * 1.06;
+      v = s.dec === 0 ? Math.round(v) : Math.round(v * 10000) / 10000;
+      if (kind === 'stop3') el('stopPrice').value = String(v);
+      else el('targetPrice').value = String(v);
+      el('autoExit').checked = true;
+      applyStops();
+      toast((kind === 'stop3' ? '손절가' : '목표가') + ' ' + nfmt(v) + '원 · 자동 청산 켜짐');
+    });
+  });
+
+  // 체크리스트
+  el('checklist').addEventListener('change', function(e){
+    var inp = e.target.closest('input[data-ci]');
+    if (!inp) return;
+    var i = parseInt(inp.getAttribute('data-ci'), 10);
+    checks[i] = inp.checked;
+    saveChecks();
+    renderChecklist();
+  });
+  el('clClear').addEventListener('click', function(){
+    checks = CHECK_ITEMS.map(function(){ return false; });
+    saveChecks(); renderChecklist();
+  });
+
+  // 계산기
+  ['calcCapital','calcRisk','calcEntry','calcStop','calcTarget'].forEach(function(id){
+    el(id).addEventListener('input', calcPosition);
+  });
+  el('calcUnit').addEventListener('change', calcPosition);
+  ['levEntry','levLev','levMmr'].forEach(function(id){
+    el(id).addEventListener('input', calcLeverage);
+  });
+  el('levDir').addEventListener('change', calcLeverage);
+  el('levPresets').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-lev]');
+    if (!b) return;
+    el('levLev').value = b.getAttribute('data-lev');
+    calcLeverage();
+  });
+
+  // 초기화 (두 번 눌러 확인)
+  el('resetBtn').addEventListener('click', function(){
+    var btn = el('resetBtn');
+    if (!resetArmed){
+      resetArmed = true;
+      btn.textContent = '한 번 더!';
+      btn.classList.add('arm');
+      clearTimeout(resetTimer);
+      resetTimer = setTimeout(function(){
+        resetArmed = false;
+        btn.textContent = '초기화';
+        btn.classList.remove('arm');
+      }, 4000);
+      return;
+    }
+    clearTimeout(resetTimer);
+    resetArmed = false;
+    btn.textContent = '초기화';
+    btn.classList.remove('arm');
+    stopPlay(false);
+    S = defaultState();
+    saveState();
+    curId = SYMBOLS[0].id;
+    renderAll();
+    toast('모의 계좌를 초기화했습니다 (가상 시드 1,000만 원).');
+  });
+
+  // 리사이즈
+  var rt = null;
+  window.addEventListener('resize', function(){
+    clearTimeout(rt);
+    rt = setTimeout(drawChart, 120);
+  });
+}
+
+/* ══════════════════════════════════════════════════════
+   12. 시작
+   ══════════════════════════════════════════════════════ */
+S = loadState();
+bind();
+renderAll();
+renderChecklist();
+calcPosition();
+calcLeverage();
+
+// 테스트·디버그용 (읽기 전용 조회 + 상태 직접 확인)
+window.__tn = {
+  state: function(){ return JSON.parse(JSON.stringify(S)); },
+  symbols: function(){ return SYMBOLS.map(function(s){ return s.id; }); },
+  price: function(id){ return priceOf(id || curId); },
+  bars: function(id){ return BARS[id || curId].length; },
+  equity: equity,
+  cursor: function(){ return S.cursor[curId]; },
+  cur: function(){ return curId; },
+  series: function(id){ return BARS[id || curId].map(function(b){ return [b.o, b.h, b.l, b.c, b.v]; }); }
+};
+
+})();
+</script>
+</body>
+</html>
